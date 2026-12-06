@@ -229,9 +229,9 @@ document.addEventListener('click', e=>{
   o[key] = o[key]===v ? '' : v; save(o);
   document.querySelectorAll(`.job[data-key="${CSS.escape(key)}"] .fb`).forEach(x=>x.classList.toggle('on', x.dataset.v===o[key]));
   if(CFG.feedbackUrl && token()){
-    fetch(CFG.feedbackUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key,feedback:o[key],token:token()})})
-      .then(r=>note(r.ok?'Gespeichert: „'+(o[key]||'kein Feedback')+'“ steht im Sheet.':'Konnte nicht speichern (Fehler '+r.status+').'))
-      .catch(()=>note('Konnte nicht speichern, keine Verbindung zu n8n.'));
+    fetch(CFG.feedbackUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key,feedback:o[key],token:token()})})
+      .then(r=>r.json()).then(d=>note(d.ergebnis==='ok'?'Gespeichert: „'+(o[key]||'kein Feedback')+'“ steht im Sheet.':'Nicht gespeichert: '+d.ergebnis))
+      .catch(()=>note('Konnte nicht speichern, keine Verbindung.'));
   }
 });
 ['fP','fS','fQ'].forEach(id=>$(id).addEventListener('input',render));
