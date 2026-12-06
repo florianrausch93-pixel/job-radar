@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -95,10 +95,10 @@
           <label>Umkreis km<input id="sKm" type="number" min="0" max="200" step="10"></label></div></div>
       <div class="sblock"><h3>3 · Filter</h3>
         <div class="row"><label>Zeitraum<select id="sTage"><option value="3">3 Tage</option><option value="7" selected>7 Tage</option><option value="14">14 Tage</option><option value="30">30 Tage</option></select></label>
-          <label class="ck"><input type="checkbox" id="sBA" checked> Arbeitsagentur</label><label class="ck"><input type="checkbox" id="sIN" checked> Indeed</label></div>
+          <label class="ck"><input type="checkbox" id="sBA" checked> Arbeitsagentur</label><label class="ck"><input type="checkbox" id="sIN" checked> Indeed</label><label class="ck"><input type="checkbox" id="sLI" checked> LinkedIn</label></div>
         <div class="row"><label class="ck"><input type="checkbox" id="sKI" checked> KI bewertet die Treffer</label>
           <label>höchstens<select id="sMax"><option>10</option><option selected>20</option><option>30</option></select></label></div>
-        <p class="hint">Bewertung kostet ca. 0,1 Cent pro Stelle, Indeed bis zu 0,50 $ pro Suche.</p></div>
+        <p class="hint">Bewertung kostet ca. 0,1 Cent pro Stelle, Indeed bis zu 0,50 $, LinkedIn bis zu 0,20 $ pro Suche.</p></div>
       <div class="sgo"><button class="btn prim big" id="sGo">Suche starten</button><input id="sName" class="sname" hidden maxlength="60" placeholder="Name der Suche"><button class="btn" id="sSave">Suche speichern</button><span class="hint" id="sState"></span></div>
     </div>
     <div id="sOut"></div>
@@ -111,10 +111,10 @@
 <aside class="drawer" id="drawer" aria-hidden="true" tabindex="-1"></aside>
 <div id="note" role="status" hidden></div>
 
-<script src="../config.js?v=5"></script>
+<script src="../config.js?v=6"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
-<script src="staedte.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="staedte.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

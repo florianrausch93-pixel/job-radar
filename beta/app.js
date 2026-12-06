@@ -355,12 +355,12 @@ async function uebernehmen(list) {
 }
 function sParams() {
   return { begriffe: sTerms().slice(0, MAXB), ort: $('sOrt').value.trim(), land: $('sLand').value, umkreis: +$('sKm').value || 30, tage: +$('sTage').value,
-    quellen: [$('sBA').checked && 'ba', $('sIN').checked && 'indeed'].filter(Boolean), bewerten: $('sKI').checked, maxBewerten: +$('sMax').value, _pers: S.pers.slice(), _terms: S.terms.slice(), _aus: [...S.aus] };
+    quellen: [$('sBA').checked && 'ba', $('sIN').checked && 'indeed', $('sLI').checked && 'linkedin'].filter(Boolean), bewerten: $('sKI').checked, maxBewerten: +$('sMax').value, _pers: S.pers.slice(), _terms: S.terms.slice(), _aus: [...S.aus] };
 }
 function sLaden(x) {
   const p = x.params; S.pers = p._pers || []; S.terms = p._terms || p.begriffe.slice(); S.aus = new Set(p._aus || []);
   S.reg = REG.some(r => r[0] === p.ort) ? p.ort : ''; $('sOrt').value = p.ort; $('sLand').value = p.land || 'DE'; $('sKm').value = p.umkreis || 30;
-  $('sTage').value = String(p.tage || 7); $('sBA').checked = (p.quellen || []).includes('ba'); $('sIN').checked = (p.quellen || []).includes('indeed');
+  $('sTage').value = String(p.tage || 7); $('sBA').checked = (p.quellen || []).includes('ba'); $('sIN').checked = (p.quellen || []).includes('indeed'); $('sLI').checked = (p.quellen || []).includes('linkedin');
   $('sKI').checked = p.bewerten !== false; $('sMax').value = String(p.maxBewerten || 20); suche(); note('„' + x.name + '“ geladen.');
 }
 function sSaved() {
@@ -374,14 +374,14 @@ const sCard = j => j.unbewertet
   : card(j).replace('<div class="chips">', `<div class="chips">${j.imRadar ? '<span class="chip fb-ok">im Radar</span>' : ''}`);
 async function sStart() {
   if (S.busy) return;
-  const begriffe = sTerms().slice(0, MAXB), quellen = [$('sBA').checked && 'ba', $('sIN').checked && 'indeed'].filter(Boolean);
+  const begriffe = sTerms().slice(0, MAXB), quellen = sParams().quellen;
   if (!begriffe.length) return note('Mindestens einen Begriff aktiv lassen.');
   if (!quellen.length) return note('Mindestens eine Quelle wählen.');
   if (!$('sOrt').value.trim()) return note('Bitte einen Ort eintragen.');
   if (!CFG.feedbackUrl || !token()) return note('Suche geht nur mit deinem Schlüssel-Link.');
   const body = Object.assign(sParams(), { aktion: 'suche', token: token() });
   S.busy = true; $('sGo').disabled = true; $('sform').classList.add('busy');
-  const t0 = Date.now(), tick = setInterval(() => { $('sState').textContent = `Läuft seit ${Math.round((Date.now() - t0) / 1000)} s … ${quellen.includes('indeed') ? 'Indeed braucht meist 1–2 Minuten.' : ''}` }, 1000);
+  const t0 = Date.now(), tick = setInterval(() => { $('sState').textContent = `Läuft seit ${Math.round((Date.now() - t0) / 1000)} s … ${quellen.some(q => q !== 'ba') ? 'Indeed und LinkedIn brauchen meist 1–3 Minuten.' : ''}` }, 1000);
   try {
     const r = await fetch(CFG.feedbackUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     const d = await r.json();
