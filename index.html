@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job-Radar Briefing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ein Morgen-Briefing wie die Titelseite einer Wirtschaftszeitung, nüchtern und schnell lesbar
+   IDEA: Radar-Ausdruck: oben die fünf stärksten Signale, darunter das Protokoll nach Tagen
+   PICTURE: die Top-5-Karten mit großer Score-Zahl sind das Bild; dazu Balken für Bereiche und Orte
+   COLOUR and TYPE: Weiß, Schwarz, Zinnober #ff4a1c als einzige Signalfarbe; Sofia Sans Condensed + Instrument Sans
+   LAYOUT: Kopfband mit Kennzahlen, Top 5 als Raster, Protokoll ausklappbar, Dashboard am Ende */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ede9);--mute:light-dark(#5c5c5c,#b3a9a3);--line:light-dark(#e4e1de,#3a302b);--card:light-dark(#faf8f6,#1c1512);--acc:light-dark(#e63c10,#ff6a40);--accbg:light-dark(#ff4a1c,#ff4a1c);--ok:light-dark(#0b7a46,#4fd08f);--no:light-dark(#a32a0d,#ff8a6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);text-wrap:balance}
+h2{font-size:32px;margin-bottom:6px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+a{color:inherit}
+header.band{background:var(--accbg);color:#fff;padding-bottom:28px}
+header .sub{font-size:17px;margin-top:8px;opacity:.95}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px;border-top:2px solid rgba(255,255,255,.6);padding-top:16px}
+.kpis div{font-size:14px}.kpis .num{display:block;font-size:clamp(32px,5vw,48px)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 4px}
+select,input[type=search],button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:0 12px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:16px;margin-top:16px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-content:start;align-items:start}
+.job .sc{grid-row:span 3;font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:44px;line-height:1;color:var(--acc);min-width:2ch;text-align:right}
+.job.lo .sc{color:var(--mute)}
+.job h3{font-size:22px}
+.job .meta{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.chip{line-height:1.6;border:1px solid var(--line);border-radius:99px;padding:1px 9px;white-space:nowrap}
+.chip.warn{border-color:var(--acc);color:var(--acc)}
+.job details,.job .act{grid-column:1/-1}
+.job summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.why p{margin:6px 0}.why b{font-weight:600}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.act a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
+.fb.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.fb.on.no{background:var(--no);color:#fff;border-color:var(--no)}
+.day{border-top:2px solid var(--ink);margin-top:18px}
+.day>summary{cursor:pointer;padding:12px 0;font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:24px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.day>summary span{font:15px "Instrument Sans",sans-serif;color:var(--mute)}
+.cl h3{font-size:19px;margin:14px 0 8px;color:var(--acc)}
+.list{display:grid;gap:10px}
+.list .job .sc{font-size:32px}
+.list .job h3{font-size:19px}
+.drop{margin:12px 0;color:var(--mute)}.drop summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
+.dash{background:var(--card);border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:28px;margin-top:18px}
+.grid h3{font-size:20px;margin-bottom:10px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3ch;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.row .t{height:14px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}
+.row .t i{display:block;height:100%;background:var(--acc)}.row .t i+i{background:var(--mute);opacity:.45}
+.row .v{text-align:right;font-variant-numeric:tabular-nums}
+.legend{font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;background:var(--acc);margin-right:4px}.legend i.b{background:var(--mute);opacity:.45;margin-left:10px}
+footer{font-size:13px;color:var(--mute)}
+.empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--mute)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.job .sc{font-size:36px}}
+@media(prefers-reduced-motion:no-preference){.job{transition:transform .15s}.top .job:hover{transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1 id="title">Job-Radar Briefing</h1>
+  <div class="sub" id="sub">Lade Stellen…</div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+  <h2>Top 5 der letzten 7 Tage</h2>
+  <div class="mute">Höchster Fit-Score zuerst. „Warum?“ zeigt Begründung, Lücken und die Rechnung hinter dem Score.</div>
+  <div class="bar">
+    <select id="fP" aria-label="Persona"><option value="">Alle Personas</option><option value="P1">P1 HR Strategy / AI</option><option value="P2">P2 Pharma Commercial</option><option value="P3">P3 Business Excellence / CoS</option></select>
+    <select id="fS" aria-label="Mindest-Score"><option value="0">Jeder Score</option><option value="50">ab 50</option><option value="60">ab 60</option><option value="70" selected>ab 70</option></select>
+    <input type="search" id="fQ" placeholder="Suche Titel, Firma, Ort" aria-label="Suche">
+  </div>
+  <div class="top" id="top"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Alle Stellen nach Tagen</h2>
+  <div class="mute">Pro Tag gruppiert nach Persona. Filter von oben gelten auch hier. Stellen mit Score 10 oder weniger sind aussortiert und eingeklappt.</div>
+  <div id="days"></div>
+</div></section>
+
+<section class="band dash"><div class="wrap">
+  <h2>Dashboard</h2>
+  <div class="mute">Alle erfassten Stellen. Farbe = passende Stellen (Score ab 60), grau = Rest.</div>
+  <div class="grid">
+    <div><h3>Bereiche (Personas)</h3><div id="dP"></div></div>
+    <div><h3>Geografie</h3><div id="dG"></div></div>
+    <div><h3>Quellen</h3><div id="dQ"></div></div>
+    <div><h3>Score-Verteilung</h3><div id="dS"></div></div>
+  </div>
+  <div class="legend"><i></i>Score ab 60<i class="b"></i>Score unter 60</div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap" id="foot">Daten: Google Sheet „Job-Radar“, täglich 07:00 befüllt von n8n (Arbeitsagentur + Indeed, Bewertung per KI).</div></footer>
+
+<script src="config.js"></script>
+<script>
+{
+const CFG = Object.assign({csvUrl:'', feedbackUrl:''}, window.JOBRADAR_CONFIG||{});
+const PN = {P1:'P1 HR Strategy / AI Implementation', P2:'P2 Pharma Marketing / Commercial', P3:'P3 Business Excellence / Ops / CoS', keine:'Ohne Persona'};
+const PORDER = ['P1','P2','P3','keine'];
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+let JOBS = [];
+
+function parseCSV(t){
+  const rows=[]; let r=[], f='', q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){f+='"';i++} else q=false } else f+=c }
+    else if(c==='"') q=true;
+    else if(c===','){ r.push(f); f='' }
+    else if(c==='\n'){ r.push(f); rows.push(r); r=[]; f='' }
+    else if(c!=='\r') f+=c;
+  }
+  if(f!==''||r.length){ r.push(f); rows.push(r) }
+  return rows;
+}
+function toJobs(rows){
+  const h=rows[0]; const ix=n=>h.indexOf(n);
+  return rows.slice(1).filter(r=>r[ix('Titel')]).map(r=>{
+    const g=n=>(r[ix(n)]??'').trim();
+    return {key:g('Key'), erfasst:g('Erfasst').slice(0,10), pub:g('Veröffentlicht'), titel:g('Titel'), firma:g('Firma'), ort:g('Ort'),
+      link:g('Link'), quelle:g('Quelle'), persona:PN[g('Persona')]?g('Persona'):'keine', score:+g('Score')||0, warum:g('Begründung'),
+      luecken:g('Lücken'), gehalt:g('Gehalts-Flag'), stretch:g('Stretch'), cv:g('CV'), details:g('Score-Details'), feedback:g('Feedback')};
+  });
+}
+const city = o => o.replace(/^\d{4,5}\s*/,'').replace(/\s*\(.*\)\s*$/,'').replace(/ am Rhein$/,'').trim() || 'unbekannt';
+const fmtDay = d => { const [y,m,t]=d.split('-').map(Number); return new Date(y,m-1,t).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}) };
+const todayStr = () => { const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0') };
+const daysAgo = (d,n) => { const [y,m,t]=d.split('-').map(Number); const x=new Date(y,m-1,t-n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0') };
+
+function store(){ try{ return JSON.parse(localStorage.getItem('jr_fb')||'{}') }catch(e){ return {} } }
+function save(o){ try{ localStorage.setItem('jr_fb', JSON.stringify(o)) }catch(e){} }
+
+function card(j){
+  const fb = store()[j.key] || j.feedback;
+  const chips = [`<span class="chip">${esc(j.persona==='keine'?'ohne Persona':j.persona)}</span>`, `<span class="chip">${esc(j.quelle)}</span>`];
+  if(j.stretch) chips.push('<span class="chip warn">Stretch</span>');
+  if(j.gehalt) chips.push('<span class="chip warn">Gehalt niedrig</span>');
+  return `<article class="job${j.score<60?' lo':''}" data-key="${esc(j.key)}">
+    <div class="sc" aria-label="Fit-Score">${j.score}</div>
+    <h3>${esc(j.titel)}</h3>
+    <div class="meta">${esc(j.firma)} · ${esc(city(j.ort))} · veröffentlicht ${esc(j.pub.split('-').reverse().join('.'))}</div>
+    <div class="chips">${chips.join('')}</div>
+    <details class="why"><summary>Warum?</summary>
+      <p>${esc(j.warum)}</p>
+      ${j.luecken?`<p><b>Lücken:</b> ${esc(j.luecken)}</p>`:''}
+      ${j.details?`<p class="mute"><b>Rechnung:</b> ${esc(j.details)}</p>`:''}
+      ${j.cv?`<p class="mute"><b>Passender CV:</b> ${esc(j.cv.replace(/^CV_/,'').replace(/_/g,' '))}</p>`:''}
+    </details>
+    <div class="act">
+      ${/^https?:\/\//.test(j.link)?`<a href="${esc(j.link)}" target="_blank" rel="noopener">Zur Anzeige</a>`:''}
+      <button class="fb ok${fb==='passt'?' on':''}" data-v="passt">passt</button>
+      <button class="fb no${fb==='passt nicht'?' on':''}" data-v="passt nicht">passt nicht</button>
+    </div></article>`;
+}
+function render(){
+  const latest = JOBS.reduce((a,j)=>j.erfasst>a?j.erfasst:a,'');
+  const p=$('fP').value, s=+$('fS').value, q=$('fQ').value.trim().toLowerCase();
+  const match = j=>(!p||j.persona===p)&&(!q||(j.titel+' '+j.firma+' '+j.ort).toLowerCase().includes(q));
+  const from = daysAgo(latest||todayStr(),6);
+  const top = JOBS.filter(j=>match(j)&&j.score>10&&j.score>=s&&j.erfasst>=from).sort((a,b)=>b.score-a.score).slice(0,5);
+  $('top').innerHTML = top.length ? top.map(card).join('') : '<div class="empty">Keine Stelle passt zu diesen Filtern. Senke den Mindest-Score oder wähle eine andere Persona.</div>';
+  const topKeys = new Set(top.map(j=>j.key));
+  const byDay = {};
+  JOBS.filter(j=>match(j)&&!topKeys.has(j.key)).forEach(j=>(byDay[j.erfasst]??=[]).push(j));
+  $('days').innerHTML = Object.keys(byDay).sort().reverse().map(d=>{
+    const all=byDay[d].sort((a,b)=>b.score-a.score), keep=all.filter(j=>j.score>10&&j.score>=s), drop=all.filter(j=>j.score<=10||j.score<s);
+    const cl = PORDER.map(k=>{const l=keep.filter(j=>j.persona===k); return l.length?`<div class="cl"><h3>${esc(PN[k])} (${l.length})</h3><div class="list">${l.map(card).join('')}</div></div>`:''}).join('');
+    return `<details class="day"><summary>${esc(fmtDay(d))}<span>${keep.length} im Rennen · ${drop.length} aussortiert</span></summary>
+      ${cl||'<div class="empty">An diesem Tag nichts über der Schwelle.</div>'}
+      ${drop.length?`<details class="drop"><summary>Aussortiert oder unter Mindest-Score (${drop.length})</summary><div class="list">${drop.map(card).join('')}</div></details>`:''}
+    </details>`;
+  }).join('') || '<div class="empty">Keine weiteren Stellen.</div>';
+}
+function bars(el, groups){
+  const max = Math.max(1,...groups.map(g=>g[1]+g[2]));
+  $(el).innerHTML = groups.map(([n,a,b])=>`<div class="row"><span title="${esc(n)}">${esc(n)}</span><span class="t"><i style="width:${a/max*100}%"></i><i style="width:${b/max*100}%"></i></span><span class="v">${a+b}</span></div>`).join('');
+}
+function count(keyFn, order, limit){
+  const m={}; JOBS.forEach(j=>{const k=keyFn(j); m[k]??=[0,0]; m[k][j.score>=60?0:1]++});
+  let ks = order ? order.filter(k=>m[k]) : Object.keys(m).sort((a,b)=>(m[b][0]+m[b][1])-(m[a][0]+m[a][1]));
+  if(limit && ks.length>limit){ const rest=ks.slice(limit-1); const s=[0,0]; rest.forEach(k=>{s[0]+=m[k][0];s[1]+=m[k][1]}); ks=ks.slice(0,limit-1); m['Andere']=s; ks.push('Andere') }
+  return ks.map(k=>[k,m[k][0],m[k][1]]);
+}
+function dash(){
+  bars('dP', count(j=>j.persona,PORDER).map(([k,a,b])=>[k==='keine'?'ohne Persona':PN[k].split(' ').slice(0,3).join(' '),a,b]));
+  bars('dG', count(j=>city(j.ort),null,7));
+  bars('dQ', count(j=>j.quelle||'unbekannt'));
+  const bins=['0–19','20–39','40–59','60–79','80–100'];
+  bars('dS', count(j=>bins[Math.min(4,Math.floor(j.score/20))],bins));
+}
+function head(){
+  const latest = JOBS.reduce((a,j)=>j.erfasst>a?j.erfasst:a,'');
+  const neu = JOBS.filter(j=>j.erfasst===latest), good = JOBS.filter(j=>j.score>=60);
+  $('title').textContent = latest ? 'Briefing vom ' + fmtDay(latest) : 'Job-Radar Briefing';
+  $('sub').textContent = `${JOBS.length} Stellen im Radar, davon ${good.length} mit Fit-Score ab 60. Letzter Lauf: ${neu.length} neue.`;
+  const best = JOBS.reduce((a,j)=>j.score>a?j.score:a,0);
+  $('kpis').innerHTML = [[neu.length,'neu im letzten Lauf'],[neu.filter(j=>j.score>=60).length,'davon passend (ab 60)'],[good.length,'passend insgesamt'],[best,'bester Score']].map(([n,l])=>`<div><span class="num">${n}</span>${l}</div>`).join('');
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('.fb'); if(!b) return;
+  const key = b.closest('.job').dataset.key, v = b.dataset.v, o = store();
+  o[key] = o[key]===v ? '' : v; save(o);
+  document.querySelectorAll(`.job[data-key="${CSS.escape(key)}"] .fb`).forEach(x=>x.classList.toggle('on', x.dataset.v===o[key]));
+  if(CFG.feedbackUrl){
+    let token=''; try{ token=localStorage.getItem('jr_token')||'' }catch(err){}
+    fetch(CFG.feedbackUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,feedback:o[key],token})}).catch(()=>{});
+  }
+});
+['fP','fS','fQ'].forEach(id=>$(id).addEventListener('input',render));
+
+async function load(){
+  try{
+    if(CFG.csvUrl){
+      const r = await fetch(CFG.csvUrl,{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
+      JOBS = toJobs(parseCSV(await r.text()));
+    } else if(window.JOBRADAR_SNAPSHOT){
+      JOBS = toJobs(window.JOBRADAR_SNAPSHOT);
+      $('foot').textContent += ' Diese Ansicht zeigt einen festen Datenstand (Vorschau).';
+    }
+  }catch(err){
+    $('sub').textContent = 'Die Daten konnten nicht geladen werden. Ist der Tab „Web“ im Sheet veröffentlicht?';
+    return;
+  }
+  head(); render(); dash();
+}
+load();
+}
+</script>
+</body>
+</html>
