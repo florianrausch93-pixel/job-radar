@@ -165,3 +165,29 @@ main{padding-bottom:40px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:900px){.heroin{grid-template-columns:1fr}.radar{max-width:360px;order:-1}.mapgrid{grid-template-columns:1fr}.mapbox{min-height:440px}.mappanel{max-height:none}}
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.search{order:9;flex-basis:100%}.search input{width:100%}.tabsin{flex-wrap:wrap}.row{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3ch}}
+/* Eigene Suche */
+.nurflo{display:none!important}.flo .nurflo{display:flex!important}
+.sform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;transition:opacity .3s}
+.sform.busy{opacity:.55;pointer-events:none}
+.sblock{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.sblock:first-child{grid-column:1/-1}
+.sblock h3{font-size:20px;margin:0 0 12px}
+.terms{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+.term{background:rgba(255,90,54,.14);border:1px solid rgba(255,90,54,.45);color:var(--ink);border-radius:8px;padding:5px 10px;font-size:14px;cursor:pointer;min-height:34px}
+.term.off{background:transparent;border-color:var(--line);color:var(--mute);text-decoration:line-through}
+.addterm{display:flex;gap:8px;flex-wrap:wrap}
+.addterm input,.sblock .row input,.sblock .row select{background:var(--bg2);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 12px;font-size:16px}
+.addterm input{flex:1;min-width:200px}
+.sblock .row{display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:12px;align-items:flex-end}
+.sblock .row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.sblock .row label input:not([type=checkbox]){width:150px}
+.sblock .row label.ck{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:42px}
+.ck input{width:18px;height:18px;accent-color:var(--acc)}
+.ck input:disabled+*,.ck:has(input:disabled){opacity:.45}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.warnt{color:var(--acc2);font-weight:600}
+.sgo{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.sgo .hint{margin:0}
+.btn.big{min-height:52px;padding:0 28px;font-size:17px}
+#sOut .day{margin-top:10px}
+a.job{text-decoration:none;color:inherit}

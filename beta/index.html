@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -36,6 +36,7 @@
     <a href="#karte" data-v="karte">Karte</a>
     <a href="#firmen" data-v="firmen">Firmentypen</a>
     <a href="#dashboard" data-v="dashboard">Dashboard</a>
+    <a href="#suche" data-v="suche" class="nurflo">Eigene Suche</a>
     <span class="grow"></span>
     <label class="search"><span class="sr">Suche</span><input type="search" id="q" placeholder="Titel, Firma, Ort"></label>
   </div>
@@ -71,6 +72,27 @@
     <div class="sechead"><h2>Dashboard</h2><p>Alle erfassten Stellen. Farbe = passend (Score ab 60), grau = Rest.</p></div>
     <div class="dgrid" id="dash"></div>
   </section>
+
+  <section class="view" id="v-suche" hidden>
+    <div class="sechead"><h2>Eigene Suche</h2><p>Persona laden, Region wählen, los. Die Suche läuft im Hintergrund über dein Google-Konto und dauert ein bis zwei Minuten. Ergebnisse landen nicht im Sheet.</p></div>
+    <div class="sform" id="sform">
+      <div class="sblock"><h3>1 · Personas laden</h3><div class="seg" id="sPers"></div>
+        <div class="terms" id="sTerms"></div>
+        <form class="addterm" id="sAdd"><input id="sNew" placeholder="Eigenen Begriff ergänzen, z. B. Head of People" maxlength="60"><button class="btn">Hinzufügen</button></form>
+        <p class="hint" id="sCount"></p></div>
+      <div class="sblock"><h3>2 · Region</h3><div class="seg" id="sReg"></div>
+        <div class="row"><label>Ort<input id="sOrt"></label><label>Land<select id="sLand"><option>DE</option><option>AT</option><option>CH</option></select></label>
+          <label>Umkreis km<input id="sKm" type="number" min="0" max="200" step="10"></label></div></div>
+      <div class="sblock"><h3>3 · Filter</h3>
+        <div class="row"><label>Zeitraum<select id="sTage"><option value="3">3 Tage</option><option value="7" selected>7 Tage</option><option value="14">14 Tage</option><option value="30">30 Tage</option></select></label>
+          <label class="ck"><input type="checkbox" id="sBA" checked> Arbeitsagentur</label><label class="ck"><input type="checkbox" id="sIN" checked> Indeed</label></div>
+        <div class="row"><label class="ck"><input type="checkbox" id="sKI" checked> KI bewertet die Treffer</label>
+          <label>höchstens<select id="sMax"><option>10</option><option selected>20</option><option>30</option></select></label></div>
+        <p class="hint">Bewertung kostet ca. 0,1 Cent pro Stelle, Indeed bis zu 0,50 $ pro Suche.</p></div>
+      <div class="sgo"><button class="btn prim big" id="sGo">Suche starten</button><span class="hint" id="sState"></span></div>
+    </div>
+    <div id="sOut"></div>
+  </section>
 </main>
 
 <footer class="wrap foot" id="foot">Daten: Google Sheet, täglich 07:00 befüllt von n8n (Arbeitsagentur + Indeed, Bewertung per KI). KI urteilt, Code rechnet.</footer>
@@ -79,10 +101,10 @@
 <aside class="drawer" id="drawer" aria-hidden="true" tabindex="-1"></aside>
 <div id="note" role="status" hidden></div>
 
-<script src="../config.js?v=3"></script>
+<script src="../config.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
-<script src="staedte.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="staedte.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
