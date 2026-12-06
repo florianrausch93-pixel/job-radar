@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job-Radar</title>
+<meta name="theme-color" content="#0c0d11">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="hero">
+  <div class="wrap heroin">
+    <div class="herotext">
+      <div class="kicker" id="kicker">Job-Radar · tägliches Briefing</div>
+      <h1 id="title">Dein Radar wird geladen…</h1>
+      <p class="lead" id="lead">Stellen aus Arbeitsagentur und Indeed, von KI bewertet, nach Passung sortiert.</p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="radar" id="radarbox">
+      <canvas id="radar" aria-label="Radar mit den bestbewerteten Stellen"></canvas>
+      <div class="radarlegend">Je näher an der Mitte, desto höher der Fit-Score</div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <div class="wrap tabsin">
+    <a href="#briefing" data-v="briefing">Briefing</a>
+    <a href="#karte" data-v="karte">Karte</a>
+    <a href="#firmen" data-v="firmen">Firmentypen</a>
+    <a href="#dashboard" data-v="dashboard">Dashboard</a>
+    <span class="grow"></span>
+    <label class="search"><span class="sr">Suche</span><input type="search" id="q" placeholder="Titel, Firma, Ort"></label>
+  </div>
+  <div class="wrap filters">
+    <div class="seg" id="fP" role="group" aria-label="Persona"></div>
+    <div class="seg" id="fS" role="group" aria-label="Mindest-Score"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="view" id="v-briefing">
+    <div class="sechead"><h2>Top 5 der letzten 7 Tage</h2><p>Höchster Fit-Score zuerst. Ein Klick öffnet Begründung, Lücken und Rechnung.</p></div>
+    <div class="top" id="top"></div>
+    <div class="sechead"><h2>Alle Stellen nach Tagen</h2><p>Pro Tag nach Persona gruppiert. Aussortierte (Score ≤ 10) bleiben eingeklappt.</p></div>
+    <div id="days"></div>
+  </section>
+
+  <section class="view" id="v-karte" hidden>
+    <div class="sechead"><h2>Wo die Stellen sind</h2><p>Zahlen sind Cluster. Ein Klick zeigt rechts alle Stellen darin, „Hineinzoomen“ öffnet die Ebene darunter.</p></div>
+    <div class="citychips" id="citychips"></div>
+    <div class="mapgrid">
+      <div class="mapbox"><div id="map"></div></div>
+      <aside class="mappanel" id="mappanel"><div class="empty">Wähle einen Cluster oder eine Stadt.</div></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-firmen" hidden>
+    <div class="sechead"><h2>Nach Firmentyp</h2><p>Von der KI eingeordnet: Start-up, Scale-up, Mittelstand, Konzern, öffentlicher Dienst oder Beratung.</p></div>
+    <div class="lanes" id="lanes"></div>
+  </section>
+
+  <section class="view" id="v-dashboard" hidden>
+    <div class="sechead"><h2>Dashboard</h2><p>Alle erfassten Stellen. Farbe = passend (Score ab 60), grau = Rest.</p></div>
+    <div class="dgrid" id="dash"></div>
+  </section>
+</main>
+
+<footer class="wrap foot" id="foot">Daten: Google Sheet, täglich 07:00 befüllt von n8n (Arbeitsagentur + Indeed, Bewertung per KI). KI urteilt, Code rechnet.</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" tabindex="-1"></aside>
+<div id="note" role="status" hidden></div>
+
+<script src="../config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="staedte.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
