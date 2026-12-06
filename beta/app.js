@@ -9,7 +9,9 @@ const FTYPEN = ['Start-up', 'Scale-up', 'Mittelstand', 'Konzern', 'Öffentlicher
 const RUHIG = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let JOBS = [], BYKEY = {};
+let JOBS = [], BYKEY = {}, PRIV = {}, SUCHEN = [];
+const SRAW = {};
+const STATI = ['neu', 'gemerkt', 'beworben', 'Gespräch', 'Angebot', 'Absage', 'verworfen'];
 const F = { p: '', s: 0, q: '' };
 
 // ---------- Daten ----------
@@ -69,6 +71,22 @@ function store() { try { return JSON.parse(localStorage.getItem('jr_fb') || '{}'
 function save(o) { try { localStorage.setItem('jr_fb', JSON.stringify(o)) } catch (e) {} }
 function token() { try { return localStorage.getItem('jr_token') || '' } catch (e) { return '' } }
 const fbOf = j => (j.key in store()) ? store()[j.key] : j.feedback;
+const pv = j => PRIV[j.key] || { status: 'neu', notiz: '', merken: false };
+async function post(body) {
+  const r = await fetch(CFG.feedbackUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: token() }, body)) });
+  const d = await r.json(); if (d.ergebnis !== 'ok') throw new Error(d.ergebnis || 'unbekannt'); return d;
+}
+async function ladePrivat() {
+  if (!CFG.feedbackUrl || !token()) return;
+  try { const d = await post({ aktion: 'privat' }); PRIV = d.stellen || {}; SUCHEN = d.suchen || []; renderView() } catch (e) { note('Privatdaten nicht geladen: ' + e.message) }
+}
+function setze(key, feld, wert) {
+  const alt = Object.assign({}, PRIV[key] || { status: 'neu', notiz: '', merken: false });
+  PRIV[key] = Object.assign({}, alt, { [feld]: wert }, feld === 'status' ? { seit: dstr(new Date()) } : {});
+  if (feld === 'merken' && wert && PRIV[key].status === 'neu') { PRIV[key].status = 'gemerkt'; post({ aktion: 'setzen', key, feld: 'status', wert: 'gemerkt' }).catch(() => {}) }
+  renderView(); if ($('drawer').classList.contains('open')) openJob(key, true);
+  post({ aktion: 'setzen', key, feld, wert }).then(() => note('Gespeichert.')).catch(e => { PRIV[key] = alt; renderView(); note('Nicht gespeichert: ' + e.message) });
+}
 function note(t) { const n = $('note'); n.textContent = t; n.hidden = !t; clearTimeout(note.t); note.t = setTimeout(() => { n.hidden = true }, 3500) }
 function sendFeedback(key, v) {
   const o = store(); o[key] = (fbOf(BYKEY[key]) === v) ? '' : v; save(o);
@@ -87,6 +105,9 @@ function chips(j, full) {
   if (full) c.push(`<span class="chip">${esc(j.quelle)}</span>`);
   if (j.stretch) c.push('<span class="chip warn">Stretch</span>');
   if (j.gehalt) c.push('<span class="chip warn">Gehalt niedrig</span>');
+  const P = PRIV[j.key];
+  if (P && P.merken) c.unshift('<span class="chip star">★</span>');
+  if (P && P.status && !['neu', 'gemerkt'].includes(P.status)) c.push(`<span class="chip st st-${esc(P.status.toLowerCase())}">${esc(P.status)}</span>`);
   const fb = fbOf(j);
   if (fb) c.push(`<span class="chip ${fb === 'passt' ? 'fb-ok' : 'fb-no'}">${esc(fb)}</span>`);
   return `<div class="chips">${c.join('')}</div>`;
@@ -264,6 +285,7 @@ function dashboard() {
     ['Score-Verteilung', bars(count(L2, j => bins[Math.min(4, Math.floor(j.score / 20))], bins))]
   ];
   $('dash').innerHTML = cards.map(([t, h]) => `<div class="card"><h3>${t}</h3>${h}<div class="legend"><i></i>ab 60<i class="g"></i>unter 60</div></div>`).join('');
+  lernRender();
 }
 
 
@@ -293,7 +315,8 @@ function suche() {
   $('sCount').innerHTML = `${n} von ${S.terms.length} Begriffen aktiv.` + (n > MAXB ? ` <b class="warnt">Es zählen nur die ersten ${MAXB}, schalte unwichtige per Klick ab.</b>` : ' Klick auf einen Begriff schaltet ihn ab.');
   $('sReg').innerHTML = REG.map(([o, l, km, lab]) => `<button data-v="${esc(o)}" class="${S.reg === o ? 'on' : ''}">${esc(lab || o)}${l !== 'DE' ? ' ' + l : ''}</button>`).join('') + `<button data-v="" class="${S.reg === '' ? 'on' : ''}">Eigener Ort</button>`;
   if (!$('sOrt').value && S.reg) sRegion(S.reg);
-  sResults();
+  sSaved(); sResults();
+  if ($('sTakeAll')) $('sTakeAll').onclick = () => uebernehmen(S.res.stellen.map(sJob).filter(j => !j.unbewertet && !j.imRadar && j.score >= 60 && !j.uebernommen));
 }
 function sRegion(o) {
   S.reg = o; const r = REG.find(x => x[0] === o);
@@ -302,22 +325,50 @@ function sRegion(o) {
 }
 function sLand() { const de = $('sLand').value === 'DE'; $('sBA').disabled = !de; if (!de) $('sBA').checked = false; else if (!$('sBA').dataset.touched) $('sBA').checked = true }
 function sJob(s) {
+  SRAW['S:' + s.key] = s;
   const st = stadt(s.ort);
   const sc = s.score != null ? s.score : (s.imRadar != null ? +s.imRadar || 0 : 0);
   return { key: 'S:' + s.key, erfasst: '', pub: (s.datum || '').slice(0, 10), titel: s.titel, firma: s.firma, ort: s.ort, stadt: st.name || s.ort, ll: null,
     link: s.link, quelle: s.quelle, persona: PN[s.persona] ? s.persona : 'keine', score: sc, warum: s.begruendung || '', luecken: s.luecken || '',
     gehalt: s.gehalt ? 'ja' : '', stretch: s.stretch ? 'ja' : '', cv: s.cv || '', details: s.details || '', feedback: '',
-    ftyp: FTYPEN.includes(s.firmentyp) ? s.firmentyp : 'unbekannt', suche: true, imRadar: s.imRadar, unbewertet: s.score == null && s.imRadar == null };
+    ftyp: FTYPEN.includes(s.firmentyp) ? s.firmentyp : 'unbekannt', suche: true, uebernommen: !!s.uebernommen, imRadar: s.imRadar, unbewertet: s.score == null && s.imRadar == null };
 }
 function sResults() {
   const r = S.res; if (!r) { $('sOut').innerHTML = ''; return }
   const all = r.stellen.map(sJob); all.forEach(j => BYKEY[j.key] = j);
   const list = all.filter(match), bew = list.filter(j => !j.unbewertet && !j.imRadar && j.score > 10), radar = list.filter(j => j.imRadar), rest = list.filter(j => j.unbewertet), raus = list.filter(j => !j.unbewertet && !j.imRadar && j.score <= 10);
   const sec = (t, l, open) => l.length ? `<details class="day"${open ? ' open' : ''}><summary><h3>${t}</h3><span>${l.length}</span></summary><div class="daybody"><div class="list">${l.map(sCard).join('')}</div></div></details>` : '';
+  const gut = bew.filter(j => j.score >= 60 && !j.uebernommen);
   $('sOut').innerHTML = `<div class="sechead"><h2>${esc(r.titel)}</h2><p>${esc(r.zeit)} · ${esc((r.log || []).join(' · '))}</p></div>` +
+    (gut.length ? `<div class="takeall"><button class="btn prim" id="sTakeAll">Alle ${gut.length} ab 60 ins Radar übernehmen</button></div>` : '') +
     (list.length ? sec('Neu und bewertet', bew, true) + sec('Schon in deinem Radar', radar, false) + sec('Nicht bewertet (über dem Limit)', rest, false) + sec('Aussortiert (Score ≤ 10)', raus, false)
       : '<div class="empty">Keine Treffer. Mehr Begriffe, größerer Umkreis oder längerer Zeitraum helfen.</div>');
 }
+async function uebernehmen(list) {
+  try {
+    const d = await post({ aktion: 'uebernehmen', stellen: list.map(j => SRAW[j.key]) });
+    list.forEach(j => { SRAW[j.key].uebernommen = true; j.uebernommen = true });
+    try { localStorage.setItem('jr_suche', JSON.stringify(S.res)) } catch (e) {}
+    note(d.neu + ' Stelle(n) im Sheet. Im Briefing erscheinen sie nach dem nächsten Neuladen (Google braucht bis zu 5 Minuten).');
+    renderView(); if ($('drawer').classList.contains('open') && list.length === 1) openJob(list[0].key, true);
+  } catch (e) { note('Nicht übernommen: ' + e.message) }
+}
+function sParams() {
+  return { begriffe: sTerms().slice(0, MAXB), ort: $('sOrt').value.trim(), land: $('sLand').value, umkreis: +$('sKm').value || 30, tage: +$('sTage').value,
+    quellen: [$('sBA').checked && 'ba', $('sIN').checked && 'indeed'].filter(Boolean), bewerten: $('sKI').checked, maxBewerten: +$('sMax').value, _pers: S.pers.slice(), _terms: S.terms.slice(), _aus: [...S.aus] };
+}
+function sLaden(x) {
+  const p = x.params; S.pers = p._pers || []; S.terms = p._terms || p.begriffe.slice(); S.aus = new Set(p._aus || []);
+  S.reg = REG.some(r => r[0] === p.ort) ? p.ort : ''; $('sOrt').value = p.ort; $('sLand').value = p.land || 'DE'; $('sKm').value = p.umkreis || 30;
+  $('sTage').value = String(p.tage || 7); $('sBA').checked = (p.quellen || []).includes('ba'); $('sIN').checked = (p.quellen || []).includes('indeed');
+  $('sKI').checked = p.bewerten !== false; $('sMax').value = String(p.maxBewerten || 20); suche(); note('„' + x.name + '“ geladen.');
+}
+function sSaved() {
+  $('sSaved').hidden = !SUCHEN.length;
+  $('sSavedList').innerHTML = SUCHEN.map(x => `<div class="sv"><button class="sv-load" data-id="${esc(x.id)}">${esc(x.name)}</button>
+    <label class="ck"><input type="checkbox" data-tg="${esc(x.id)}"${x.taeglich ? ' checked' : ''}> täglich</label><button class="sv-del" data-del="${esc(x.id)}" aria-label="löschen">×</button></div>`).join('');
+}
+async function sSuchen(body) { try { const d = await post(Object.assign({ aktion: 'suchen' }, body)); SUCHEN = d.suchen || []; sSaved() } catch (e) { note('Nicht gespeichert: ' + e.message) } }
 const sCard = j => j.unbewertet
   ? `<a class="job lo" href="${esc(j.link)}" target="_blank" rel="noopener"><span class="ring" style="--p:0;--c:#6b6862"><b>–</b></span><h3>${esc(j.titel)}</h3><div class="meta">${esc(j.firma)} · ${esc(j.ort)} · ${esc(j.quelle)}</div><div class="chips"><span class="chip">öffnet die Anzeige</span></div></a>`
   : card(j).replace('<div class="chips">', `<div class="chips">${j.imRadar ? '<span class="chip fb-ok">im Radar</span>' : ''}`);
@@ -328,7 +379,7 @@ async function sStart() {
   if (!quellen.length) return note('Mindestens eine Quelle wählen.');
   if (!$('sOrt').value.trim()) return note('Bitte einen Ort eintragen.');
   if (!CFG.feedbackUrl || !token()) return note('Suche geht nur mit deinem Schlüssel-Link.');
-  const body = { aktion: 'suche', token: token(), begriffe, ort: $('sOrt').value.trim(), land: $('sLand').value, umkreis: +$('sKm').value || 30, tage: +$('sTage').value, quellen, bewerten: $('sKI').checked, maxBewerten: +$('sMax').value };
+  const body = Object.assign(sParams(), { aktion: 'suche', token: token() });
   S.busy = true; $('sGo').disabled = true; $('sform').classList.add('busy');
   const t0 = Date.now(), tick = setInterval(() => { $('sState').textContent = `Läuft seit ${Math.round((Date.now() - t0) / 1000)} s … ${quellen.includes('indeed') ? 'Indeed braucht meist 1–2 Minuten.' : ''}` }, 1000);
   try {
@@ -337,7 +388,7 @@ async function sStart() {
     if (d.ergebnis !== 'ok') throw new Error(d.ergebnis || 'unbekannt');
     S.res = { titel: `${body.ort} (${body.land}, ${body.umkreis} km) · ${d.stellen.length} Treffer`, zeit: new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s', log: d.log, stellen: d.stellen };
     try { localStorage.setItem('jr_suche', JSON.stringify(S.res)) } catch (e) {}
-    $('sState').textContent = 'Fertig.'; sResults(); $('sOut').scrollIntoView({ behavior: RUHIG ? 'auto' : 'smooth', block: 'start' });
+    $('sState').textContent = 'Fertig.'; suche(); $('sOut').scrollIntoView({ behavior: RUHIG ? 'auto' : 'smooth', block: 'start' });
   } catch (err) { $('sState').textContent = 'Fehlgeschlagen: ' + err.message }
   finally { clearInterval(tick); S.busy = false; $('sGo').disabled = false; $('sform').classList.remove('busy') }
 }
@@ -348,38 +399,102 @@ $('sReg').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('sLand').onchange = sLand; $('sBA').onchange = () => { $('sBA').dataset.touched = 1 };
 $('sOrt').oninput = () => { S.reg = REG.some(x => x[0] === $('sOrt').value) ? $('sOrt').value : ''; };
 $('sGo').onclick = sStart;
+$('sSave').onclick = () => { const f = $('sName'); if (f.hidden) { f.hidden = false; f.value = ($('sOrt').value || '') + ' ' + S.pers.join('+'); f.focus(); f.select(); $('sSave').textContent = 'Speichern'; return }
+  const name = f.value.trim(); if (!name) return f.focus(); sSuchen({ speichern: { name, taeglich: false, params: sParams() } }).then(() => note('„' + name + '“ gespeichert.'));
+  f.hidden = true; $('sSave').textContent = 'Suche speichern' };
+$('sSavedList').onclick = e => { const l = e.target.closest('.sv-load'), d = e.target.closest('.sv-del');
+  if (l) sLaden(SUCHEN.find(x => x.id === l.dataset.id)); if (d) sSuchen({ loeschen: d.dataset.del }) };
+$('sSavedList').onchange = e => { const t = e.target.closest('[data-tg]'); if (t) sSuchen({ taeglich: { id: t.dataset.tg, an: t.checked } }) };
+
+// ---------- Firmen-Steckbrief ----------
+const FIRMEN = {};
+function zeigeFirma(sb) {
+  if (!$('dFirma')) return;
+  const li = a => (a || []).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
+  $('dFirma').innerHTML = `<div class="sb">${sb.kurz ? `<p>${esc(sb.kurz)}</p>` : ''}<div class="chips">${[sb.branche, sb.groesse, sb.eigentuemer].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
+    ${(sb.news || []).length ? `<h5>Aktuell</h5><ul>${li(sb.news)}</ul>` : ''}${sb.kultur ? `<h5>Kultur</h5><p>${esc(sb.kultur)}</p>` : ''}
+    ${sb.fuer_flo ? `<h5>Aufhänger fürs Anschreiben</h5><p>${esc(sb.fuer_flo)}</p>` : ''}
+    <p class="hint">Sicherheit: ${esc(sb.sicherheit || 'unklar')}${(sb.quellen || []).length ? ' · Quellen: ' + sb.quellen.slice(0, 3).map((u, i) => /^https?:/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${i + 1}</a>` : '').join(' ') : ''} · KI-Zusammenfassung, vor dem Gespräch prüfen</p></div>`;
+}
+async function steckbrief(j) {
+  $('dFirma').innerHTML = '<span class="hint">Suche läuft, etwa 10–20 Sekunden …</span>';
+  try { const d = await post({ aktion: 'firma', firma: j.firma, ort: j.ort, titel: j.titel }); FIRMEN[j.firma] = d.steckbrief; zeigeFirma(d.steckbrief) }
+  catch (e) { $('dFirma').innerHTML = `<span class="hint">Fehlgeschlagen: ${esc(e.message)}</span>` }
+}
+
+// ---------- Ansicht: Bewerbungen (Trichter + Spalten) ----------
+const ab = (j, l) => l.includes(pv(j).status);
+function bewerbungen() {
+  const A = JOBS, L = A.filter(match);
+  const stufen = [['Gefunden', A.length], ['Im Rennen (Score > 10)', A.filter(aktiv).length], ['Passend (ab 60)', A.filter(j => j.score >= 60).length],
+    ['Gemerkt oder weiter', A.filter(j => pv(j).merken || ab(j, ['gemerkt', 'beworben', 'Gespräch', 'Angebot', 'Absage'])).length],
+    ['Beworben', A.filter(j => ab(j, ['beworben', 'Gespräch', 'Angebot', 'Absage'])).length], ['Gespräch', A.filter(j => ab(j, ['Gespräch', 'Angebot'])).length], ['Angebot', A.filter(j => ab(j, ['Angebot'])).length]];
+  const max = Math.max(1, stufen[0][1]);
+  $('funnel').innerHTML = stufen.map(([t, n], i) => `<div class="fstep"><span class="ft">${t}</span><div class="fbar"><i style="width:${Math.max(2, n / max * 100)}%"></i></div><b>${n}</b>${i ? `<span class="fq">${stufen[i - 1][1] ? Math.round(n / stufen[i - 1][1] * 100) : 0} %</span>` : '<span class="fq"></span>'}</div>`).join('');
+  const sp = [['Gemerkt', j => (pv(j).merken && ab(j, ['neu', 'gemerkt'])) || pv(j).status === 'gemerkt'], ['Beworben', j => ab(j, ['beworben'])], ['Gespräch', j => ab(j, ['Gespräch'])], ['Angebot', j => ab(j, ['Angebot'])], ['Absage / verworfen', j => ab(j, ['Absage', 'verworfen'])]];
+  $('kanban').innerHTML = sp.map(([t, f]) => { const l = L.filter(f).sort((a, b) => (pv(b).seit || '').localeCompare(pv(a).seit || '') || b.score - a.score);
+    return `<div class="lane"><h3>${t} <span>${l.length}</span></h3><div class="list">${l.map(card).join('') || '<div class="empty">leer</div>'}</div></div>` }).join('');
+}
+
+// ---------- Lernschleife ----------
+function lernKarte(d) {
+  const tab = (t, o) => `<div class="card"><h3>${t}</h3>${bars(Object.entries(o).map(([k, v]) => [k + ' · Ø ' + v.score, v.passt, v.nicht]))}<div class="legend"><i></i>passt<i class="g"></i>passt nicht</div></div>`;
+  return `<div class="sechead"><h2>Lernschleife</h2><p>${d.anzahl} Stellen mit deinem Feedback. ${d.treffer} Mal lag die KI richtig, ${d.zu_hoch} Mal zu hoch (Score ab 60, du sagst passt nicht), ${d.zu_tief} Mal zu tief (unter 60, du sagst passt).</p></div>
+    <div class="dgrid">${tab('Nach Persona', d.persona)}${tab('Nach Firmentyp', d.firmentyp)}${tab('Nach Score-Band', d.band)}</div>
+    ${(d.muster || []).length ? `<div class="card wide"><h3>Muster</h3><ul>${d.muster.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+    ${(d.vorschlaege || []).length ? `<div class="card wide"><h3>Vorschläge für die Bewertungsregeln</h3><ol>${d.vorschlaege.map(v => `<li><b>${esc(v.regel)}</b><br><span class="hint">${esc(v.begruendung)}</span></li>`).join('')}</ol><p class="hint">Nichts davon ist automatisch aktiv. Sag mir, welche ich in den Tageslauf übernehmen soll.</p></div>` : (d.anzahl < 5 ? '<p class="hint">Für belastbare Muster braucht es mehr Feedback, ab etwa 15 Bewertungen wird es aussagekräftig.</p>' : '')}`;
+}
+function lernRender() {
+  if (!token()) { $('lern').innerHTML = ''; return }
+  if (!$('lern').innerHTML) $('lern').innerHTML = `<div class="sechead"><h2>Lernschleife</h2><p>Vergleicht dein Feedback mit den Scores und schlägt Regeländerungen vor.</p></div><button class="btn prim" id="lernGo">Auswertung erstellen</button>`;
+  if ($('lernGo')) $('lernGo').onclick = async () => { $('lernGo').disabled = true; $('lernGo').textContent = 'Rechnet …';
+    try { $('lern').innerHTML = lernKarte(await post({ aktion: 'lernen' })) } catch (e) { $('lernGo').disabled = false; $('lernGo').textContent = 'Auswertung erstellen'; note('Fehlgeschlagen: ' + e.message) } };
+}
 
 // ---------- Detail-Schublade ----------
-function openJob(key) {
+function openJob(key, still) {
   const j = BYKEY[key]; if (!j) return;
+  const P = pv(j), flo = !!token();
   const fb = fbOf(j);
   const parts = j.details ? j.details.split(' · ').map(p => `<span class="chip">${esc(p)}</span>`).join('') : '';
   $('drawer').innerHTML = `<button class="x" id="dx" aria-label="Schließen">×</button>
     <div class="meta">${esc(j.firma)} · ${esc(j.ort)}</div><h2>${esc(j.titel)}</h2>${chips(j, true)}
     <div class="dscore">${ring(j.score)}<div class="meta">${j.imRadar ? 'Score aus deinem Radar' : 'Fit-Score'}<br>veröffentlicht ${esc(fmtShort(j.pub))}${j.erfasst ? ' · erfasst ' + esc(fmtShort(j.erfasst)) : ' · aus eigener Suche'}</div></div>
+    ${flo && !j.suche ? `<div class="mine"><h4>Mein Stand</h4><div class="seg stseg">${STATI.map(x => `<button data-st="${x}" class="${P.status === x ? 'on' : ''}">${x}</button>`).join('')}</div>
+      <div class="minerow"><button class="btn star${P.merken ? ' on' : ''}" id="dStar">${P.merken ? '★ gemerkt' : '☆ merken'}</button>${P.seit ? `<span class="hint">Status seit ${esc(fmtShort(P.seit))}</span>` : ''}</div>
+      <textarea id="dNote" rows="2" placeholder="Notiz, z. B. Ansprechpartnerin, nächster Schritt">${esc(P.notiz)}</textarea></div>` : ''}
+    ${flo && j.suche ? `<div class="mine"><button class="btn prim" id="dTake"${j.uebernommen ? ' disabled' : ''}>${j.uebernommen ? 'Im Radar ✓' : 'Ins Radar übernehmen'}</button><span class="hint">schreibt die Stelle ins Sheet, dann kannst du sie merken und den Status pflegen</span></div>` : ''}
     <h4>Warum es passt</h4><p>${esc(j.warum)}</p>
     ${j.luecken ? `<h4>Lücken</h4><p>${esc(j.luecken)}</p>` : ''}
     ${parts ? `<h4>So ist der Score gerechnet</h4><div class="chips parts">${parts}</div>` : ''}
+    ${flo ? `<h4>Firma</h4><div id="dFirma"><button class="btn" id="dFirmaBtn">Steckbrief zu ${esc(j.firma)} laden</button><span class="hint"> Websuche per KI, ca. 3 Cent, danach gespeichert</span></div>` : ''}
     ${j.cv ? `<h4>Passender Lebenslauf</h4><p>${esc(j.cv.replace(/^CV_/, '').replace(/_/g, ' '))}</p>` : ''}
     <div class="act">${/^https?:\/\//.test(j.link) ? `<a class="btn prim" href="${esc(j.link)}" target="_blank" rel="noopener">Zur Anzeige</a>` : ''}
       ${j.suche ? '' : `<button class="btn fb ok${fb === 'passt' ? ' on' : ''}" data-k="${esc(j.key)}" data-v="passt">passt</button>
       <button class="btn fb no${fb === 'passt nicht' ? ' on' : ''}" data-k="${esc(j.key)}" data-v="passt nicht">passt nicht</button>`}</div>`;
   $('scrim').hidden = false; requestAnimationFrame(() => $('drawer').classList.add('open'));
-  $('drawer').setAttribute('aria-hidden', 'false'); $('drawer').focus();
+  $('drawer').setAttribute('aria-hidden', 'false'); if (!still) $('drawer').focus();
   $('dx').onclick = closeJob;
+  if (!flo) return;
+  document.querySelectorAll('.stseg button').forEach(b => b.onclick = () => setze(key, 'status', b.dataset.st));
+  if ($('dStar')) $('dStar').onclick = () => setze(key, 'merken', !P.merken);
+  if ($('dNote')) $('dNote').onchange = e => setze(key, 'notiz', e.target.value);
+  if ($('dTake')) $('dTake').onclick = () => uebernehmen([j]);
+  $('dFirmaBtn').onclick = () => steckbrief(j);
+  if (FIRMEN[j.firma]) zeigeFirma(FIRMEN[j.firma]);
 }
 function closeJob() { $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); $('scrim').hidden = true }
 
 // ---------- Steuerung ----------
 let VIEW = 'briefing';
 function show(v) {
-  if (!['briefing', 'karte', 'firmen', 'dashboard', 'suche'].includes(v) || (v === 'suche' && !token())) v = 'briefing';
+  if (!['briefing', 'karte', 'firmen', 'dashboard', 'suche', 'bewerbungen'].includes(v) || (['suche', 'bewerbungen'].includes(v) && !token())) v = 'briefing';
   VIEW = v;
   document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   renderView();
 }
-function renderView() { ({ briefing, karte: mapRender, firmen, dashboard, suche })[VIEW]() }
+function renderView() { ({ briefing, karte: mapRender, firmen, dashboard, suche, bewerbungen })[VIEW]() }
 function renderAll(scroll) { renderView(); if (scroll) { const t = $('tabs'); if (window.scrollY > t.offsetTop) window.scrollTo({ top: t.offsetTop, behavior: RUHIG ? 'auto' : 'smooth' }) } }
 
 { const m = location.hash.match(/^#schluessel=([\w-]+)$/);
@@ -411,6 +526,7 @@ async function load() {
   seg('fS', [[0, 'Jeder Score'], [50, 'ab 50'], [60, 'ab 60'], [70, 'ab 70']], 's');
   head(); radarData(); RUHIG ? radarDraw(performance.now()) : requestAnimationFrame(radarLoop);
   show(location.hash.slice(1));
+  ladePrivat();
 }
 load();
 }
