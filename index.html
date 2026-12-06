@@ -45,6 +45,8 @@ button{cursor:pointer}
 .why p{margin:6px 0}.why b{font-weight:600}
 .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .act a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
+.fb{display:none}.flo .fb{display:inline-block}
+#note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;z-index:9;max-width:90vw}
 .fb.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.fb.on.no{background:var(--no);color:#fff;border-color:var(--no)}
 .day{border-top:2px solid var(--ink);margin-top:18px}
 .day>summary{cursor:pointer;padding:12px 0;font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:24px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -109,6 +111,7 @@ footer{font-size:13px;color:var(--mute)}
 
 <footer class="band"><div class="wrap" id="foot">Daten: Google Sheet „Job-Radar“, täglich 07:00 befüllt von n8n (Arbeitsagentur + Indeed, Bewertung per KI).</div></footer>
 
+<div id="note" role="status" hidden></div>
 <script src="config.js"></script>
 <script>
 {
@@ -215,14 +218,20 @@ function head(){
   const best = JOBS.reduce((a,j)=>j.score>a?j.score:a,0);
   $('kpis').innerHTML = [[neu.length,'neu im letzten Lauf'],[neu.filter(j=>j.score>=60).length,'davon passend (ab 60)'],[good.length,'passend insgesamt'],[best,'bester Score']].map(([n,l])=>`<div><span class="num">${n}</span>${l}</div>`).join('');
 }
+function token(){ try{ return localStorage.getItem('jr_token')||'' }catch(e){ return '' } }
+{ const m = location.hash.match(/^#schluessel=([\w-]+)$/);
+  if(m){ try{ localStorage.setItem('jr_token', m[1]) }catch(e){} history.replaceState(null,'',location.pathname) } }
+if(token()) document.body.classList.add('flo');
+function note(t){ const n=$('note'); n.textContent=t; n.hidden=!t; clearTimeout(note.t); note.t=setTimeout(()=>{n.hidden=true},3500) }
 document.addEventListener('click', e=>{
   const b = e.target.closest('.fb'); if(!b) return;
   const key = b.closest('.job').dataset.key, v = b.dataset.v, o = store();
   o[key] = o[key]===v ? '' : v; save(o);
   document.querySelectorAll(`.job[data-key="${CSS.escape(key)}"] .fb`).forEach(x=>x.classList.toggle('on', x.dataset.v===o[key]));
-  if(CFG.feedbackUrl){
-    let token=''; try{ token=localStorage.getItem('jr_token')||'' }catch(err){}
-    fetch(CFG.feedbackUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,feedback:o[key],token})}).catch(()=>{});
+  if(CFG.feedbackUrl && token()){
+    fetch(CFG.feedbackUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key,feedback:o[key],token:token()})})
+      .then(r=>note(r.ok?'Gespeichert: „'+(o[key]||'kein Feedback')+'“ steht im Sheet.':'Konnte nicht speichern (Fehler '+r.status+').'))
+      .catch(()=>note('Konnte nicht speichern, keine Verbindung zu n8n.'));
   }
 });
 ['fP','fS','fQ'].forEach(id=>$(id).addEventListener('input',render));
