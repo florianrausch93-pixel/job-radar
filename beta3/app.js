@@ -9,7 +9,7 @@ const FTYPEN = ['Start-up', 'Scale-up', 'Mittelstand', 'Konzern', 'Öffentlicher
 const RUHIG = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let JOBS = [], BYKEY = {}, PRIV = {}, SUCHEN = [];
+let JOBS = [], BYKEY = {}, PRIV = {}, SUCHEN = [], VERLAUF = [];
 const SRAW = {};
 const STATI = ['neu', 'gemerkt', 'beworben', 'Gespräch', 'Angebot', 'Absage', 'verworfen'];
 const F = { p: '', s: 0, q: '' };
@@ -79,7 +79,7 @@ async function post(body) {
 }
 async function ladePrivat() {
   if (!CFG.feedbackUrl || !token()) return;
-  try { const d = await post({ aktion: 'privat' }); PRIV = d.stellen || {}; SUCHEN = d.suchen || []; renderView() } catch (e) { note('Privatdaten nicht geladen: ' + e.message) }
+  try { const d = await post({ aktion: 'privat' }); PRIV = d.stellen || {}; SUCHEN = d.suchen || []; VERLAUF = d.verlauf || []; renderView() } catch (e) { note('Privatdaten nicht geladen: ' + e.message) }
 }
 function setze(key, feld, wert) {
   const alt = Object.assign({}, PRIV[key] || { status: 'neu', notiz: '', merken: false });
@@ -130,7 +130,7 @@ function chips(j, full) {
   if (fb) c.push(`<span class="chip ${fb === 'passt' ? 'fb-ok' : 'fb-no'}">${esc(fb)}</span>`);
   return `<div class="chips">${c.join('')}</div>`;
 }
-const card = j => `<button class="job${j.score < 60 ? ' lo' : ''}" data-open="${esc(j.key)}">${j.erfasst && j.erfasst === latest() && !gesehen(j.key) && j.score >= 60 ? '<i class="seen" title="neu, noch nicht angesehen"></i>' : ''}${ring(j.score)}<h3>${esc(j.titel)}</h3><div class="meta">${esc(j.firma)} · ${esc(j.stadt)}</div>${chips(j)}</button>`;
+const card = j => `<button class="job${j.score < 60 ? ' lo' : ''}" data-open="${esc(j.key)}">${j.erfasst && !j.verlauf && j.erfasst === latest() && !gesehen(j.key) && j.score >= 60 ? '<i class="seen" title="neu, noch nicht angesehen"></i>' : ''}${ring(j.score)}<h3>${esc(j.titel)}</h3><div class="meta">${esc(j.firma)} · ${esc(j.stadt)}</div>${chips(j)}</button>`;
 
 // ---------- Kopf: Begrüßung, Kennzahlen, Tagesziel, Statusleiste ----------
 function greet() { const h = new Date().getHours(); return h < 5 ? 'Noch wach, Florian?' : h < 11 ? 'Guten Morgen, Florian.' : h < 17 ? 'Guten Tag, Florian.' : 'Guten Abend, Florian.' }
@@ -328,10 +328,13 @@ function briefing() {
   $('top').innerHTML = top.length > 1 ? top.slice(1).map(card).join('') : top.length ? '' : '<div class="empty">Kein Signal mit diesen Filtern. Score-Grenze senken oder Persona wechseln.</div>';
   const tk = new Set(top.map(j => j.key)), byDay = {};
   JOBS.filter(j => match(j) && !tk.has(j.key)).forEach(j => (byDay[j.erfasst] ??= []).push(j));
+  vJobs().filter(match).forEach(j => (byDay[j.erfasst] ??= []).push(j));
   const open = new Set([...document.querySelectorAll('.day[open]')].map(d => d.dataset.d));
   $('days').innerHTML = Object.keys(byDay).sort().reverse().map(d => {
     const all = byDay[d].sort((a, b) => b.score - a.score), keep = all.filter(aktiv), drop = all.filter(j => !aktiv(j)), g = keep.filter(j => j.score >= 60).length, n = all.length || 1;
-    const cl = PORDER.map(k => { const l = keep.filter(j => j.persona === k); return l.length ? `<div class="cl"><h4>${pg(k)}${esc(k === 'keine' ? 'Ohne Persona' : k + ' · ' + PN[k])} · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` : '' }).join('');
+    const vs = [...new Set(keep.filter(j => j.verlauf).map(j => j.verlauf))];
+    const cl = PORDER.map(k => { const l = keep.filter(j => j.persona === k && !j.verlauf); return l.length ? `<div class="cl"><h4>${pg(k)}${esc(k === 'keine' ? 'Ohne Persona' : k + ' · ' + PN[k])} · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` : '' }).join('')
+      + vs.map(n => { const l = keep.filter(j => j.verlauf === n); return `<div class="cl vcl"><h4><span class="vic" aria-hidden="true">⌕</span>Eigene Suche · ${esc(n)} · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` }).join('');
     return `<details class="day" data-d="${d}"${open.has(d) ? ' open' : ''}><summary><h3>${esc(fmtDay(d))}</h3><span class="dsum"><span class="dbar"><i style="width:${g / n * 100}%;background:var(--acc)"></i><i style="width:${(keep.length - g) / n * 100}%;background:#6b6862"></i></span><span class="mono">${g} passend · ${keep.length - g} im Rennen · ${drop.length} aussortiert</span></span></summary><div class="daybody">
       ${cl || '<div class="empty">An diesem Tag nichts im Rennen.</div>'}
       ${drop.length ? `<details class="drop"><summary>Aussortiert (${drop.length})</summary><div class="list">${drop.map(card).join('')}</div></details>` : ''}</div></details>`;
@@ -497,7 +500,7 @@ function suche() {
   $('sCount').innerHTML = `${n} von ${S.terms.length} Begriffen aktiv.` + (n > MAXB ? ` <b class="warnt">Es zählen nur die ersten ${MAXB}, schalte unwichtige per Klick ab.</b>` : ' Klick auf einen Begriff schaltet ihn ab.');
   $('sReg').innerHTML = REG.map(([o, l, km, lab]) => `<button data-v="${esc(o)}" class="${S.reg === o ? 'on' : ''}">${esc(lab || o)}${l !== 'DE' ? ' ' + l : ''}</button>`).join('') + `<button data-v="" class="${S.reg === '' ? 'on' : ''}">Eigener Ort</button>`;
   if (!$('sOrt').value && S.reg) sRegion(S.reg);
-  sSaved(); sResults();
+  sSaved(); sHist(); sResults();
   if ($('sTakeAll')) $('sTakeAll').onclick = () => uebernehmen(S.res.stellen.map(sJob).filter(j => !j.unbewertet && !j.imRadar && j.score >= 60 && !j.uebernommen));
 }
 function sRegion(o) {
@@ -520,6 +523,25 @@ function sJob(s) {
     link: s.link, quelle: s.quelle, persona: PN[s.persona] ? s.persona : 'keine', score: sc, warum: s.begruendung || '', luecken: s.luecken || '',
     gehalt: s.gehalt ? 'ja' : '', stretch: s.stretch ? 'ja' : '', cv: s.cv || '', details: s.details || '', feedback: '',
     ftyp: FTYPEN.includes(s.firmentyp) ? s.firmentyp : 'unbekannt', suche: true, uebernommen: !!s.uebernommen, imRadar: s.imRadar, unbewertet: s.score == null && s.imRadar == null };
+}
+// Suchverlauf (Flo 07.12.): jede Eigene Suche bleibt im privaten Tab „Suchverlauf“ und erscheint im Briefing beim Tag der Suche
+function vJob(s) {
+  const j = sJob(s); j.key = 'V:' + s.key; SRAW[j.key] = s;
+  const st = stadt(s.ort || ''); if (st.ll) j.ll = st.ll;
+  j.erfasst = String(s.vZeit || '').slice(0, 10); j.verlauf = s.vSuche || 'Eigene Suche'; j.vZeit = s.vZeit || '';
+  BYKEY[j.key] = j; return j;
+}
+const vJobs = () => VERLAUF.filter(s => s && s.key && !BYKEY[s.key] && s.vZeit).map(vJob);
+function sHist() {
+  const g = {};
+  VERLAUF.forEach(s => { const k = s.vZeit + '|' + s.vSuche; (g[k] ??= []).push(s) });
+  const ks = Object.keys(g).sort().reverse().slice(0, 12);
+  $('sHist').hidden = !ks.length;
+  $('sHistList').innerHTML = ks.map(k => { const [z, n] = k.split('|'), l = g[k], gut = l.filter(s => (s.score || 0) >= 60).length;
+    return `<button class="sh" data-k="${esc(k)}"><span class="mono">${esc(fmtShort(z.slice(0, 10)).slice(0, 6) + ' ' + z.slice(11, 16))}</span><b>${esc(n)}</b><span class="mono">${l.length} bewertet · ${gut} ab 60</span></button>` }).join('');
+  $('sHistList').onclick = e => { const b = e.target.closest('.sh'); if (!b) return; const [z, n] = b.dataset.k.split('|');
+    S.res = { titel: n + ' · ' + g[b.dataset.k].length + ' bewertete Treffer', zeit: 'aus dem Verlauf, gesucht am ' + fmtShort(z.slice(0, 10)) + ' ' + z.slice(11, 16), log: [], stellen: g[b.dataset.k].slice().sort((a, b) => (b.score || 0) - (a.score || 0)) };
+    sResults(); $('sOut').scrollIntoView({ behavior: RUHIG ? 'auto' : 'smooth', block: 'start' }) };
 }
 function sResults() {
   const r = S.res; if (!r) { $('sOut').innerHTML = ''; return }
@@ -568,6 +590,7 @@ async function sStart() {
   if (!$('sOrt').value.trim()) return note('Bitte einen Ort eintragen.');
   if (!CFG.feedbackUrl || !token()) return note('Suche geht nur mit deinem Schlüssel-Link.');
   const body = Object.assign(sParams(), { aktion: 'suche', token: token() });
+  body._name = body.ort + ' (' + (body.land === 'EU' ? 'Europa' + (body.remote ? ', remote' : '') : body.land) + ')' + (S.pers.length ? ' · ' + S.pers.join('+') : '');
   S.busy = true; $('sGo').disabled = true; $('sform').classList.add('busy');
   const t0 = Date.now(), tick = setInterval(() => { $('sState').textContent = `Läuft seit ${Math.round((Date.now() - t0) / 1000)} s … ${quellen.some(q => q !== 'ba') ? 'Indeed und LinkedIn brauchen meist 1–3 Minuten.' : ''}` }, 1000);
   try {
@@ -576,7 +599,9 @@ async function sStart() {
     if (d.ergebnis !== 'ok') throw new Error(d.ergebnis || 'unbekannt');
     S.res = { titel: `${body.ort} (${body.land}, ${body.umkreis} km) · ${d.stellen.length} Treffer`, zeit: new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s', log: d.log, stellen: d.stellen };
     try { localStorage.setItem('jr_suche', JSON.stringify(S.res)) } catch (e) {}
-    $('sState').textContent = 'Fertig.'; suche(); $('sOut').scrollIntoView({ behavior: RUHIG ? 'auto' : 'smooth', block: 'start' });
+    { const z = dstr(new Date()) + ' ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()), da = new Set(VERLAUF.map(s => s.key));
+      d.stellen.filter(s => s.score != null && s.imRadar === undefined && !da.has(s.key)).forEach(s => VERLAUF.push(Object.assign({}, s, { vZeit: z, vSuche: body._name }))) }
+    $('sState').textContent = 'Fertig. Treffer sind im Verlauf gespeichert.'; suche(); $('sOut').scrollIntoView({ behavior: RUHIG ? 'auto' : 'smooth', block: 'start' });
   } catch (err) { $('sState').textContent = 'Fehlgeschlagen: ' + err.message }
   finally { clearInterval(tick); S.busy = false; $('sGo').disabled = false; $('sform').classList.remove('busy') }
 }
@@ -652,7 +677,7 @@ function openJob(key, still) {
   NAV.key = key; const ix = NAV.list.indexOf(key);
   $('drawer').innerHTML = `<div class="dtop"><span class="lbl">${ix >= 0 ? `Stelle ${ix + 1} von ${NAV.list.length}` : 'Stelle'}</span>${ix >= 0 ? `<button class="nav" id="dPrev" aria-label="Vorige Stelle" title="K">↑</button><button class="nav" id="dNext" aria-label="Nächste Stelle" title="J">↓</button>` : ''}<button class="x" id="dx" aria-label="Schließen" title="Esc">✕</button></div>
     <div class="meta" style="margin-top:18px">${esc(j.firma)} · ${esc(j.ort)}</div><h2>${esc(j.titel)}</h2>${chips(j, true)}
-    <div class="dscore">${ring(j.score)}<div class="meta">${j.imRadar ? 'Score aus deinem Radar' : 'Fit-Score'}<br>veröffentlicht ${esc(fmtShort(j.pub))}${j.erfasst ? ' · erfasst ' + esc(fmtShort(j.erfasst)) : ' · aus eigener Suche'}</div></div>
+    <div class="dscore">${ring(j.score)}<div class="meta">${j.imRadar ? 'Score aus deinem Radar' : 'Fit-Score'}<br>veröffentlicht ${esc(fmtShort(j.pub))}${j.verlauf ? ' · gefunden ' + esc(fmtShort(j.erfasst)) + ' über „' + esc(j.verlauf) + '“' : j.erfasst ? ' · erfasst ' + esc(fmtShort(j.erfasst)) : ' · aus eigener Suche'}</div></div>
     ${ausBox}
     ${flo && !j.suche ? `<div class="mine"><h4>Mein Stand</h4><div class="seg stseg">${STATI.map(x => `<button data-st="${x}" class="${P.status === x ? 'on' : ''}">${x}</button>`).join('')}</div>
       <div class="minerow"><button class="btn star${P.merken ? ' on' : ''}" id="dStar">${P.merken ? '★ gemerkt' : '☆ merken'}</button>${P.seit ? `<span class="hint">Status seit ${esc(fmtShort(P.seit))}</span>` : ''}</div>

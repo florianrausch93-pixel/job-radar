@@ -428,3 +428,14 @@ html[data-farbe="matrix"] body::after{content:"";position:fixed;inset:0;z-index:
 .tabs a.suchbtn.on::after{display:none}
 .kpis{margin-top:30px}
 @media (max-width:640px){.tabs a.suchbtn{order:11;flex-basis:100%;justify-content:center;margin:6px 0 0;min-height:44px}}
+
+/* Suchverlauf (07.12.) */
+.hist{display:flex;flex-direction:column;gap:6px}
+.sh{display:grid;grid-template-columns:96px 1fr auto;gap:12px;align-items:center;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;color:inherit;font:inherit;min-height:40px}
+.sh:hover{border-color:var(--acc)}
+.sh .mono{font-family:var(--mono);font-size:12px;color:var(--mute)}
+.sh b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vcl h4{color:var(--acc2)}
+.vic{font-size:14px;line-height:1}
+@media (max-width:600px){.sh{grid-template-columns:1fr}}
+#sHist,#sSaved{grid-column:1/-1}
