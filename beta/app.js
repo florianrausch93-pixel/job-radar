@@ -31,7 +31,8 @@ function parseCSV(t) {
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return (h >>> 0) / 4294967295 }
 function stadt(ort) {
   const plz = (ort.match(/^(\d{4,5})/) || [])[1] || '';
-  let name = ort.replace(/^\d{4,5}\s*/, '').replace(/\s*\(.*\)\s*$/, '').trim();
+  let name = ort.replace(/^\d{4,5}\s*/, '').replace(/\s*\(.*\)\s*$/, '').split(',')[0].trim();
+  if (/^frankfurt(\s+a\.?\s*m\.?|\s+am main)?$/i.test(name)) name = 'Frankfurt am Main';
   const key = name.toLowerCase();
   let ll = STAEDTE[key] || STAEDTE[key.replace(/ am rhein$| am main$/, '')] || STAEDTE[key.split(/[ ,\/-]/)[0]];
   name = name.replace(/ am Rhein$/, '') || 'unbekannt';
