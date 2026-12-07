@@ -646,11 +646,14 @@ function openJob(key, still) {
   const j = BYKEY[key]; if (!j) return;
   const P = pv(j), flo = !!token();
   const fb = fbOf(j);
-  const parts = j.details ? j.details.split(' · ').map(p => `<span class="chip">${esc(p)}</span>`).join('') : '';
+  const dteile = j.details ? j.details.split(' · ') : [], aus = dteile.find(p => /^Ausschluss:/.test(p));
+  const parts = dteile.filter(p => p !== aus).map(p => `<span class="chip${/^(klassischer|Director|Inhouse|Deckel|Orts-|Hard req)/.test(p) ? ' rule' : ''}">${esc(p)}</span>`).join('');
+  const ausBox = aus ? `<div class="ausbox"><b>Aussortiert</b><p>${esc(aus.replace(/^Ausschluss:\s*/, ''))}</p></div>` : '';
   NAV.key = key; const ix = NAV.list.indexOf(key);
   $('drawer').innerHTML = `<div class="dtop"><span class="lbl">${ix >= 0 ? `Stelle ${ix + 1} von ${NAV.list.length}` : 'Stelle'}</span>${ix >= 0 ? `<button class="nav" id="dPrev" aria-label="Vorige Stelle" title="K">↑</button><button class="nav" id="dNext" aria-label="Nächste Stelle" title="J">↓</button>` : ''}<button class="x" id="dx" aria-label="Schließen" title="Esc">✕</button></div>
     <div class="meta" style="margin-top:18px">${esc(j.firma)} · ${esc(j.ort)}</div><h2>${esc(j.titel)}</h2>${chips(j, true)}
     <div class="dscore">${ring(j.score)}<div class="meta">${j.imRadar ? 'Score aus deinem Radar' : 'Fit-Score'}<br>veröffentlicht ${esc(fmtShort(j.pub))}${j.erfasst ? ' · erfasst ' + esc(fmtShort(j.erfasst)) : ' · aus eigener Suche'}</div></div>
+    ${ausBox}
     ${flo && !j.suche ? `<div class="mine"><h4>Mein Stand</h4><div class="seg stseg">${STATI.map(x => `<button data-st="${x}" class="${P.status === x ? 'on' : ''}">${x}</button>`).join('')}</div>
       <div class="minerow"><button class="btn star${P.merken ? ' on' : ''}" id="dStar">${P.merken ? '★ gemerkt' : '☆ merken'}</button>${P.seit ? `<span class="hint">Status seit ${esc(fmtShort(P.seit))}</span>` : ''}</div>
       <textarea id="dNote" rows="2" placeholder="Notiz, z. B. Ansprechpartnerin, nächster Schritt">${esc(P.notiz)}</textarea></div>` : ''}
