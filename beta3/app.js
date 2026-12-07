@@ -29,14 +29,19 @@ function parseCSV(t) {
   return rows;
 }
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return (h >>> 0) / 4294967295 }
+// Ortsnamen zusammenführen (Flo 07.12.): „Mainz, Rheinland-Pfalz“ = „Mainz, Rhineland-Palatinate“, „Copenhagen Municipality“ = „Copenhagen Metropolitan Area“.
+// Die Stadt wird über die Koordinatenliste erkannt (längster passender Name am Anfang), alles dahinter (Region, Bundesland, Area) zählt nicht.
+const ALIAS = { frankfurt: 'Frankfurt am Main', 'offenbach am main': 'Offenbach', 'bad homburg vor der höhe': 'Bad Homburg', zurich: 'Zürich', vienna: 'Wien', munich: 'München', cologne: 'Köln', geneva: 'Genf', lucerne: 'Luzern', nuremberg: 'Nürnberg', brussels: 'Brüssel', lisbon: 'Lissabon', milan: 'Mailand', rome: 'Rom', prague: 'Prag', warsaw: 'Warschau', kopenhagen: 'Copenhagen', luxemburg: 'Luxembourg', 'mainz am rhein': 'Mainz' };
+const STKEYS = Object.keys(STAEDTE).sort((a, b) => b.length - a.length);
+const cap = s => s.replace(/(^|[\s-])(\p{L})/gu, (m, p, c) => p + c.toUpperCase());
 function stadt(ort) {
   const plz = (ort.match(/^(\d{4,5})/) || [])[1] || '';
-  let name = ort.replace(/^\d{4,5}\s*/, '').replace(/\s*\(.*\)\s*$/, '').split(',')[0].trim();
-  if (/^frankfurt(\s+a\.?\s*m\.?|\s+am main)?$/i.test(name)) name = 'Frankfurt am Main';
-  const key = name.toLowerCase();
-  let ll = STAEDTE[key] || STAEDTE[key.replace(/ am rhein$| am main$/, '')] || STAEDTE[key.split(/[ ,\/-]/)[0]];
-  name = name.replace(/ am Rhein$/, '') || 'unbekannt';
-  return { name, plz, ll };
+  let name = ort.replace(/^\d{4,5}\s*/, '').replace(/\s*\(.*\)\s*$/, '').split(',')[0].trim().replace(/^(greater|raum|großraum)\s+/i, '').replace(/^frankfurt\s+a\.?\s*m\.?$/i, 'Frankfurt am Main');
+  const low = name.toLowerCase();
+  const key = STKEYS.find(k => low === k || low.startsWith(k + ' ') || low.startsWith(k + '-')) || low.split(/[ ,\/-]/)[0];
+  const ll = STAEDTE[key];
+  if (STAEDTE[key]) name = ALIAS[key] || (low === key ? name : cap(key));
+  return { name: name || 'unbekannt', plz, ll };
 }
 function toJobs(rows) {
   const h = rows[0].map(x => x.trim()); const ix = n => h.indexOf(n);
@@ -44,7 +49,7 @@ function toJobs(rows) {
     const g = n => ix(n) < 0 ? '' : (r[ix(n)] ?? '').trim();
     const st = stadt(g('Ort'));
     let ll = null;
-    if (st.ll) { const a = hash(g('Key') + st.plz) * 6.283, d = 0.012 + hash(st.plz || g('Key')) * 0.03; ll = [st.ll[0] + Math.sin(a) * d * 0.65, st.ll[1] + Math.cos(a) * d] }
+    if (st.ll) ll = st.ll;
     const ft = g('Firmentyp');
     return { key: g('Key'), erfasst: g('Erfasst').slice(0, 10), pub: g('Veröffentlicht'), titel: g('Titel'), firma: g('Firma'), ort: g('Ort'), stadt: st.name, ll,
       link: g('Link'), quelle: g('Quelle'), persona: PN[g('Persona')] ? g('Persona') : 'keine', score: +g('Score') || 0, warum: g('Begründung'),
@@ -79,7 +84,7 @@ async function post(body) {
 }
 async function ladePrivat() {
   if (!CFG.feedbackUrl || !token()) return;
-  try { const d = await post({ aktion: 'privat' }); PRIV = d.stellen || {}; SUCHEN = d.suchen || []; VERLAUF = d.verlauf || []; renderView() } catch (e) { note('Privatdaten nicht geladen: ' + e.message) }
+  try { const d = await post({ aktion: 'privat' }); PRIV = d.stellen || {}; SUCHEN = d.suchen || []; VERLAUF = d.verlauf || []; kpiRender(); renderView() } catch (e) { note('Privatdaten nicht geladen: ' + e.message) }
 }
 function setze(key, feld, wert) {
   const alt = Object.assign({}, PRIV[key] || { status: 'neu', notiz: '', merken: false });
@@ -148,14 +153,21 @@ function head() {
   const s1 = serie(14, l => l.length), s2 = serie(14, l => l.filter(j => j.score >= 60).length);
   let kum = 0; const s3 = serie(14, l => (kum += l.filter(j => j.score >= 60).length)), s4 = serie(14, l => l.reduce((m, j) => Math.max(m, j.score), 0));
   const delta = s => { const a = s[s.length - 1], b = s[s.length - 2] || 0, d = a - b; return d > 0 ? `<span class="d up">+${d} ggü. Vortag</span>` : d < 0 ? `<span class="d">${d} ggü. Vortag</span>` : '<span class="d">wie am Vortag</span>' };
-  $('kpis').innerHTML = [['Neu im letzten Lauf', neu.length, ''], ['Davon passend', neu.filter(j => j.score >= 60).length, ''], ['Passend insgesamt', gut.length, 'acc'], ['Bester Score 7 Tage', best.score, '']]
+  kpiRender();
+  goal(); statusbar();
+}
+// Drei Kennzahlen (Flo 07.12.): neu passend im letzten Lauf, passend insgesamt, beworben
+function kpiRender() {
+  if (!JOBS.length) return;
+  const l = latest(), neuGut = JOBS.filter(j => j.erfasst === l && j.score >= 60).length, gut = JOBS.filter(j => j.score >= 60).length;
+  const bew = Object.values(PRIV).filter(p => p && ['beworben', 'Gespräch', 'Angebot', 'Absage'].includes(p.status)).length, ok = !!token();
+  $('kpis').innerHTML = [['Neu passend im letzten Lauf', neuGut, ''], ['Passend insgesamt', gut, 'acc'], ['Beworben', ok ? bew : '–', '']]
     .map(([t, n, c]) => `<div class="kpi"><span class="num ${c}" data-n="${n}">${n}</span><span class="lbl">${t}</span></div>`).join('');
   zaehlen();
-  goal(); statusbar();
 }
 function zaehlen() {
   if (RUHIG) return;
-  document.querySelectorAll('.kpi .num').forEach(el => { const n = +el.dataset.n, t0 = performance.now();
+  document.querySelectorAll('.kpi .num').forEach(el => { const n = +el.dataset.n; if (isNaN(n)) return; const t0 = performance.now();
     const f = t => { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(n * e); if (k < 1) requestAnimationFrame(f) }; requestAnimationFrame(f) });
 }
 const ZIEL = () => { try { return +localStorage.getItem('jr_ziel') || 3 } catch (e) { return 3 } };
@@ -343,6 +355,7 @@ function briefing() {
 
 // ---------- Ansicht: Karte ----------
 const M = { map: null, layer: null };
+const RM = new Set(['Frankfurt am Main', 'Darmstadt', 'Mainz', 'Wiesbaden', 'Offenbach', 'Hanau', 'Bad Homburg', 'Eschborn', 'Rüsselsheim', 'Langen', 'Neu-Isenburg', 'Ingelheim', 'Kronberg', 'Oberursel', 'Kelsterbach', 'Rodgau', 'Dreieich'].map(s => s));
 // Karte (07.12.): Europa als Punktraster, Punkte glühen dort, wo Stellen liegen. Ländergrenzen nur als Hauch.
 function geoStil() { return { color: `rgba(${TC.ink},.10)`, weight: .8, fill: false, interactive: false } }
 const EUDOTS = (() => { const E = window.EU; if (!E) return []; const d = [];
@@ -397,7 +410,9 @@ function mapRender() {
   M.layer = L.markerClusterGroup({ zoomToBoundsOnClick: false, showCoverageOnHover: false, spiderfyOnMaxZoom: true, maxClusterRadius: 60,
     iconCreateFunction: cl => { const n = cl.getChildCount(), s = n < 5 ? 40 : n < 15 ? 50 : 62, c = {};
       cl.getAllChildMarkers().forEach(m => { c[m.job.stadt] = (c[m.job.stadt] || 0) + 1 });
-      const st = Object.keys(c).sort((a, b) => c[b] - c[a]), lab = st[0] + (st.length > 1 ? ' +' + (st.length - 1) : '');
+      const rm = Object.keys(c).filter(k => RM.has(k)), rest = Object.keys(c).filter(k => !RM.has(k));
+      const regs = (rm.length > 1 ? ['Rhein-Main'] : rm).concat(rest).sort((a, b) => (c[b] || rm.reduce((s, k) => s + c[k], 0)) - (c[a] || rm.reduce((s, k) => s + c[k], 0)));
+      const lab = regs[0] + (regs.length > 1 ? ' +' + (regs.length - 1) : '');
       return L.divIcon({ html: `<div class="cluster" style="width:${s}px;height:${s}px">${n}</div><span class="clab">${esc(lab)}</span>`, className: 'clwrap', iconSize: [s, s] }) } });
   const list = mapJobs(), ohne = list.filter(j => !j.ll);
   dotHeat(list); if (M.dots) M.dots.draw();
@@ -531,7 +546,7 @@ function sJob(s) {
 function vJob(s) {
   const j = sJob(s); j.key = 'V:' + s.key; SRAW[j.key] = s;
   const st = stadt(s.ort || ''); j.stadt = st.name || j.stadt;
-  if (st.ll) { const a = hash(s.key + 'v') * 6.283, d = 0.012 + hash(s.key) * 0.03; j.ll = [st.ll[0] + Math.sin(a) * d * 0.65, st.ll[1] + Math.cos(a) * d] }
+  if (st.ll) j.ll = st.ll;
   j.erfasst = String(s.vZeit || '').slice(0, 10); j.verlauf = s.vSuche || 'Eigene Suche'; j.vZeit = s.vZeit || '';
   BYKEY[j.key] = j; return j;
 }
