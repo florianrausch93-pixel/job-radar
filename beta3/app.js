@@ -144,17 +144,15 @@ function spark(v) {
 function head() {
   const l = latest(), neu = JOBS.filter(j => j.erfasst === l), gut = JOBS.filter(j => j.score >= 60);
   const best = JOBS.filter(aktiv).filter(j => j.erfasst >= daysAgo(l || dstr(new Date()), 6)).reduce((a, j) => j.score > a.score ? j : a, { score: 0 });
-  $('kicker').innerHTML = `<span class="led"></span><span>Live</span><span>·</span><b>${l ? esc(fmtDay(l)) : 'kein Lauf'}</b><span>·</span><span>${JOBS.length} Stellen im Blick</span>`;
-  $('lead').innerHTML = `${greet()} ` + (best.titel ? `Stärkstes Signal der Woche: <b>${esc(best.titel)}</b> bei <b>${esc(best.firma)}</b>, ${best.score} Punkte.` : 'Heute ist es ruhig im Radar.');
+  $('kicker').innerHTML = `<span class="led"></span><span>Live</span><span>·</span><b>${l ? esc(fmtDay(l)) : 'kein Lauf'}</b>`;
+  $('lead').innerHTML = (best.titel ? `Stärkstes Signal der Woche: <b>${esc(best.titel)}</b> bei <b>${esc(best.firma)}</b>, ${best.score} Punkte.` : 'Heute ist es ruhig im Radar.');
   const s1 = serie(14, l => l.length), s2 = serie(14, l => l.filter(j => j.score >= 60).length);
   let kum = 0; const s3 = serie(14, l => (kum += l.filter(j => j.score >= 60).length)), s4 = serie(14, l => l.reduce((m, j) => Math.max(m, j.score), 0));
   const delta = s => { const a = s[s.length - 1], b = s[s.length - 2] || 0, d = a - b; return d > 0 ? `<span class="d up">+${d} ggü. Vortag</span>` : d < 0 ? `<span class="d">${d} ggü. Vortag</span>` : '<span class="d">wie am Vortag</span>' };
-  $('kpis').innerHTML = [
-    ['Neu im letzten Lauf', neu.length, '', s1, delta(s1)], ['Davon passend', neu.filter(j => j.score >= 60).length, '', s2, delta(s2)],
-    ['Passend insgesamt', gut.length, 'acc', s3, '<span class="d">seit Start</span>'], ['Bester Score 7 Tage', best.score, '', s4, '<span class="d">Tageshöchstwert</span>']
-  ].map(([t, n, c, s, d]) => `<div class="kpi"><span class="lbl">${t}</span><span class="num ${c}" data-n="${n}">${n}</span>${d}${spark(s)}</div>`).join('');
+  $('kpis').innerHTML = [['Neu im letzten Lauf', neu.length, ''], ['Davon passend', neu.filter(j => j.score >= 60).length, ''], ['Passend insgesamt', gut.length, 'acc'], ['Bester Score 7 Tage', best.score, '']]
+    .map(([t, n, c]) => `<div class="kpi"><span class="num ${c}" data-n="${n}">${n}</span><span class="lbl">${t}</span></div>`).join('');
   zaehlen();
-  goal(); statusbar(); hud();
+  goal(); statusbar();
 }
 function zaehlen() {
   if (RUHIG) return;
@@ -164,6 +162,7 @@ function zaehlen() {
 const ZIEL = () => { try { return +localStorage.getItem('jr_ziel') || 3 } catch (e) { return 3 } };
 function goal() {
   const n = (GES()[heute()] || []).length, z = ZIEL(), k = Math.min(1, n / z), C = 2 * Math.PI * 18;
+  if (!$('goal')) { if ($('sbGoal')) statusbar(); return }
   $('goal').className = 'goal' + (n >= z ? ' done' : '');
   $('goal').innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bgc" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - k)}"/></svg>
     <div class="gt"><b>${n >= z ? 'Tagesziel erreicht' : 'Tagesziel: ' + z + ' Stellen prüfen'}</b><span>${n} von ${z} heute angesehen${n >= z ? '. Alles darüber ist Bonus.' : '. Klick auf das Ziel ändert die Zahl.'}</span></div>
@@ -176,18 +175,14 @@ function statusbar() {
   neu.forEach(j => { const k = /linkedin/i.test(j.quelle) ? 'LinkedIn' : /indeed/i.test(j.quelle) ? 'Indeed' : /arbeitsagentur|^ba$/i.test(j.quelle) ? 'Arbeitsagentur' : 'Firmenseiten'; q[k] = (q[k] || 0) + 1 });
   const n = (GES()[heute()] || []).length, z = ZIEL(), C = 2 * Math.PI * 5;
   const src = ['Arbeitsagentur', 'Indeed', 'LinkedIn', 'Firmenseiten'].map(k => `<span class="it hide-s"><span class="led${q[k] ? '' : ' off'}"></span>${k} <b>${q[k] || 0}</b></span>`).join('');
-  $('sbin').innerHTML = `<span class="it"><span class="led"></span>Tageslauf 07:00 · zuletzt <b>${l ? esc(fmtShort(l)) : '–'}</b></span><span class="sep hide-s"></span>${src}
-    <span class="sep hide-s"></span><span class="it hide-s">KI-Kosten <b>~2 Cent</b> pro Lauf</span><span class="grow"></span>
-    <button class="it" id="sbGoal" title="Tagesziel"><svg class="minigoal" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke="rgba(255,255,255,.12)"/><circle cx="7" cy="7" r="5" stroke="${n >= z ? 'var(--ok)' : 'var(--acc)'}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, n / z))}"/></svg>Ziel <b>${n}/${z}</b></button>
-    <span class="it farbwahl" title="Farbschema">${FARBEN.map(([k, n, c]) => `<i data-farbe="${k}" class="${(document.documentElement.dataset.farbe || '') === k ? 'on' : ''}" style="background:${c}" title="${n}" role="button" aria-label="Farbe ${n}"></i>`).join('')}</span>
-    <button class="it hide-s" id="sbHelp"><kbd>?</kbd> Kürzel</button><span class="it"><b id="clock"></b></span>`;
-  $('sbGoal').onclick = () => { window.scrollTo({ top: 0, behavior: RUHIG ? 'auto' : 'smooth' }) };
+  $('sbin').innerHTML = `<span class="it hide-s">KI-Kosten <b>~2 Cent</b> pro Lauf</span><span class="grow"></span>
+    <button class="it" id="sbGoal" title="Tagesziel: Klick ändert die Zahl"><svg class="minigoal" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke="rgba(255,255,255,.12)"/><circle cx="7" cy="7" r="5" stroke="${n >= z ? 'var(--ok)' : 'var(--acc)'}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, n / z))}"/></svg>Ziel <b>${n}/${z}</b><span class="hide-s">&nbsp;geprüft</span></button>
+    <span class="sep"></span><span class="it farbwahl" title="Farbschema">${FARBEN.map(([k, nm, c]) => `<i data-farbe="${k}" class="${(document.documentElement.dataset.farbe || '') === k ? 'on' : ''}" style="background:${c}" title="${nm}" role="button" aria-label="Farbe ${nm}"></i>`).join('')}</span>
+    <span class="sep hide-s"></span><button class="it hide-s" id="sbHelp"><kbd>?</kbd> Kürzel</button>`;
+  $('sbGoal').onclick = () => { const z2 = ({ 3: 5, 5: 8, 8: 1, 1: 3 })[ZIEL()] || 3; try { localStorage.setItem('jr_ziel', z2) } catch (err) {} statusbar(); note('Tagesziel: ' + z2 + ' Stellen am Tag prüfen.') };
   $('sbHelp').onclick = () => hilfe(true);
   document.querySelectorAll('.farbwahl i').forEach(i => i.onclick = () => farbe(i.dataset.farbe));
-  uhr();
 }
-function uhr() { if ($('clock')) $('clock').textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }
-setInterval(uhr, 20000);
 
 // ---------- Farbschema (A/B) ----------
 const FARBEN = [['', 'Zinnober', '#ff5a36'], ['lila', 'Lila', '#a77bff'], ['matrix', 'Matrix', '#2bff88']];
@@ -198,7 +193,7 @@ function farbe(f) {
   if (f) document.documentElement.dataset.farbe = f; else delete document.documentElement.dataset.farbe;
   try { localStorage.setItem('jr_farbe', f) } catch (e) {}
   const u = new URL(location.href); if (f) u.searchParams.set('farbe', f); else u.searchParams.delete('farbe'); history.replaceState(null, '', u);
-  farbeLesen(); topo(); if (JOBS.length) { statusbar(); renderView(); if (RUHIG) { radarDraw(performance.now()); bgDraw(performance.now()) } }
+  farbeLesen(); topo(); if (M.geo) M.geo.setStyle(geoStil); if (JOBS.length) { statusbar(); renderView(); if (RUHIG) { radarDraw(performance.now()); bgDraw(performance.now()) } }
 }
 farbeLesen();
 
@@ -211,16 +206,11 @@ function radarData() {
   radar.blips = list.map((j, i) => ({ j, a: hash(j.key + 'w') * Math.PI * 2, r: rad(j.score), top: i < 5, fresh: j.erfasst === l }));
   radar.rad = rad;
 }
-function hud() {
-  const l = latest() || dstr(new Date()), b = radar.blips;
-  $('radarhud').innerHTML = `<span class="tl">Signale 7 Tage<b>${b.length}</b></span><span class="tr">Frisch heute<b>${b.filter(x => x.fresh).length}</b></span>
-    <span class="bl">Umlauf<b>${radar.period / 1000} s</b></span><span class="br">Mitte = Score 90+<b>${b.filter(x => x.j.score >= 70).length} über 70</b></span>`;
-}
 function radarDraw(now) {
   const cv = $('radar'), box = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = Math.round(box.width * dpr); if (!W) return;
   if (cv.width !== W) { cv.width = W; cv.height = W }
-  const x = cv.getContext('2d'), c = W / 2, R = W / 2 - 12 * dpr, TAU = Math.PI * 2;
+  const x = cv.getContext('2d'), c = W / 2, R = W / 2 - 30 * dpr, TAU = Math.PI * 2;
   x.clearRect(0, 0, W, W);
   const g = x.createRadialGradient(c, c, 0, c, c, R); g.addColorStop(0, `rgba(${TC.a},.07)`); g.addColorStop(.7, 'rgba(255,255,255,.012)'); g.addColorStop(1, 'rgba(255,255,255,.03)');
   x.fillStyle = g; x.beginPath(); x.arc(c, c, R, 0, TAU); x.fill();
@@ -229,6 +219,9 @@ function radarDraw(now) {
     x.strokeStyle = long ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.1)'; x.lineWidth = dpr; x.beginPath(); x.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); x.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2); x.stroke() }
   x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = dpr; x.beginPath(); x.arc(c, c, R, 0, TAU); x.stroke();
   x.strokeStyle = 'rgba(255,255,255,.05)'; x.beginPath(); x.moveTo(c - R, c); x.lineTo(c + R, c); x.moveTo(c, c - R); x.lineTo(c, c + R); x.stroke();
+  x.font = `600 ${12 * dpr}px "JetBrains Mono", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [['N', -Math.PI / 2], ['O', 0], ['S', Math.PI / 2], ['W', Math.PI]].forEach(([t, a]) => { const rr = R + 20 * dpr; x.fillStyle = t === 'N' ? `rgba(${TC.a},.9)` : `rgba(${TC.ink},.5)`; x.fillText(t, c + Math.cos(a) * rr, c + Math.sin(a) * rr) });
+  x.textAlign = 'start'; x.textBaseline = 'alphabetic';
   x.font = `500 ${10 * dpr}px "JetBrains Mono", monospace`;
   if (radar.rad) [80, 60, 40, 20].forEach(s => { const rr = R * radar.rad(s); x.strokeStyle = 'rgba(255,255,255,.07)'; x.setLineDash([2 * dpr, 5 * dpr]); x.beginPath(); x.arc(c, c, rr, 0, TAU); x.stroke(); x.setLineDash([]);
     x.fillStyle = 'rgba(255,255,255,.28)'; x.fillText(String(s), c + 5 * dpr, c - rr - 4 * dpr) });
@@ -278,7 +271,7 @@ function radarTip(b) {
 }
 
 // ---------- Hintergrund: Topografie + Pulsringe ----------
-const BG = { pulses: [], off: null, t0: performance.now() };
+const BG = { pulses: [], off: null, t0: performance.now(), mx: 0, my: 0, tx: 0, ty: 0 };
 BG.puls = () => { BG.pulses.push(performance.now()); if (BG.pulses.length > 4) BG.pulses.shift() };
 function noise2(x, y) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t);
@@ -293,7 +286,7 @@ function topo() {
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const X = i * st / 260, Y = j * st / 260; f[j * cols + i] = noise2(X, Y) * .62 + noise2(X * 2.1 + 9, Y * 2.1 + 3) * .28 + noise2(X * 4.3, Y * 4.3) * .1 }
   const L = 16;
   for (let l = 1; l < L; l++) {
-    const t = l / L; x.strokeStyle = l % 4 === 0 ? `rgba(${TC.topo},.055)` : `rgba(${TC.topo},.026)`; x.lineWidth = 1; x.beginPath();
+    const t = l / L; x.strokeStyle = l % 4 === 0 ? `rgba(${TC.topo},.12)` : `rgba(${TC.topo},.055)`; x.lineWidth = l % 4 === 0 ? 1.3 : 1; x.beginPath();
     for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
       const a = f[j * cols + i], b = f[j * cols + i + 1], c = f[(j + 1) * cols + i + 1], d = f[(j + 1) * cols + i];
       const k = (a > t) | (b > t) << 1 | (c > t) << 2 | (d > t) << 3; if (k === 0 || k === 15) continue;
@@ -309,8 +302,9 @@ function topo() {
 function bgDraw(now) {
   const cv = $('bg'), dpr = Math.min(1.5, window.devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
+  BG.mx += (BG.tx - BG.mx) * .06; BG.my += (BG.ty - BG.my) * .06;
   const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
-  if (BG.off) { const t = (now - BG.t0) / 1000, ox = BG.M + Math.sin(t / 47) * 110, oy = BG.M + Math.cos(t / 61) * 110 + Math.sin(scrollY / 900) * 40; x.drawImage(BG.off, -ox, -oy) }
+  if (BG.off) { const t = (now - BG.t0) / 1000, ox = BG.M + Math.sin(t / 47) * 90 + BG.mx * 50, oy = BG.M + Math.cos(t / 61) * 90 + Math.sin(scrollY / 900) * 30 + BG.my * 40; x.drawImage(BG.off, -ox, -oy) }
   if (RUHIG) return;
   const r = $('radar').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = Math.hypot(innerWidth, innerHeight) * 1.1;
   BG.pulses = BG.pulses.filter(t0 => (now - t0) * .17 < maxR);
@@ -347,11 +341,20 @@ function briefing() {
 
 // ---------- Ansicht: Karte ----------
 const M = { map: null, layer: null };
+function geoStil(f) { const de = f.properties.land === 'DE';
+  return { color: `rgba(${TC.ink},${de ? .32 : .2})`, weight: de ? 1 : 1, dashArray: de ? null : '3 4', fillColor: `rgb(${TC.a})`, fillOpacity: de ? .035 : .015 } }
 function mapInit() {
   if (M.map || !window.L) return;
-  M.map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([50.6, 10.2], 6);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(M.map);
+  M.map = L.map('map', { zoomControl: true, scrollWheelZoom: true, zoomSnap: .25, minZoom: 5, maxZoom: 12, attributionControl: true, maxBounds: [[43.5, 2], [57, 20]] }).setView([50.6, 10.2], 6);
+  M.map.attributionControl.setPrefix('').addAttribution('Grenzen: DIVA-GIS, Natural Earth');
+  if (window.GEO) {
+    M.geo = L.geoJSON(window.GEO, { style: geoStil, onEachFeature: (f, l) => {
+      l.bindTooltip(f.properties.name, { sticky: true, direction: 'top', className: 'geotip', offset: [0, -8] });
+      l.on('mouseover', () => l.setStyle({ color: `rgb(${TC.a})`, weight: 1.5, fillOpacity: .1 }));
+      l.on('mouseout', () => M.geo.resetStyle(l));
+      l.on('click', () => M.map.flyToBounds(l.getBounds().pad(0.05), { duration: RUHIG ? 0 : .7 }));
+    } }).addTo(M.map);
+  }
 }
 function mapJobs() { return JOBS.filter(j => match(j) && aktiv(j)) }
 function panel(title, list, zoomFn) {
@@ -733,7 +736,7 @@ if (window.matchMedia('(pointer:fine)').matches && !RUHIG) {
   document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; document.body.classList.add('maus');
     const j = e.target.closest && e.target.closest('.job'); if (j) { const r = j.getBoundingClientRect(); j.style.setProperty('--hx', (mx - r.left) + 'px'); j.style.setProperty('--hy', (my - r.top) + 'px') }
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; const b = document.querySelector('.bgfx');
-      b.style.setProperty('--mx', ((mx / innerWidth - .5) * -14).toFixed(1) + 'px'); b.style.setProperty('--my', ((my / innerHeight - .5) * -10).toFixed(1) + 'px');
+      BG.tx = (mx / innerWidth - .5) * -1; BG.ty = (my / innerHeight - .5) * -1; b.style.setProperty('--mx', ((mx / innerWidth - .5) * -34).toFixed(1) + 'px'); b.style.setProperty('--my', ((my / innerHeight - .5) * -26).toFixed(1) + 'px');
       b.style.setProperty('--cx', mx + 'px'); b.style.setProperty('--cy', my + 'px') }) }, { passive: true });
   document.addEventListener('mouseleave', () => document.body.classList.remove('maus'));
 }
