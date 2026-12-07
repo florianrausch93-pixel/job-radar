@@ -510,7 +510,7 @@ function sLand() {
   $('sBA').disabled = !de; if (!de) $('sBA').checked = false; else if (!$('sBA').dataset.touched) $('sBA').checked = true;
   $('sIN').disabled = eu; $('sLI').disabled = eu; if (eu) { $('sIN').checked = false; $('sLI').checked = true } else if (!$('sIN').dataset.touched) $('sIN').checked = true;
   $('sRemoteL').hidden = !eu; $('sEUhint').hidden = !eu; if (!eu) $('sRemote').checked = false;
-  $('sOrt').placeholder = eu ? 'z. B. Amsterdam, Niederlande' : '';
+  $('sOrt').placeholder = eu ? 'z. B. Amsterdam, Netherlands' : '';
 }
 function sJob(s) {
   SRAW['S:' + s.key] = s;
