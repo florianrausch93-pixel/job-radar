@@ -99,8 +99,9 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-
 .cmdbtn{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 8px 0 12px;color:var(--mute);cursor:pointer;width:min(280px,60vw);text-align:left}
 .cmdbtn:hover{border-color:var(--line2);color:var(--ink)}
 .cmdbtn span{flex:1}
-.search{display:flex}
-.search input{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px;font-size:15px;width:min(220px,50vw)}
+.search{position:relative;display:flex;align-items:center}
+.search svg{position:absolute;left:12px;color:var(--mute);pointer-events:none}
+.search input{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px 0 36px;font-size:15px;width:min(240px,50vw)}
 .search input:focus{border-color:var(--line2);outline:none}
 .filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-bottom:10px}
 .filters .lbl{margin-right:-8px}
@@ -396,3 +397,13 @@ html[data-farbe="matrix"] body::after{content:"";position:fixed;inset:0;z-index:
 .farbwahl{display:flex;align-items:center;gap:6px}
 .farbwahl i{width:10px;height:10px;border-radius:50%;display:inline-block;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .farbwahl i.on{outline:1px solid var(--ink);outline-offset:2px}
+
+/* Eigene Suche als eigener Knopf rechts */
+.tabs a.suchbtn{margin-left:10px;padding:0 16px;border:1px solid rgba(var(--a),.55);background:rgba(var(--a),.1);color:var(--ink);font-weight:600;gap:9px}
+.tabs a.suchbtn svg{color:var(--acc)}
+.tabs a.suchbtn:hover{background:rgba(var(--a),.18);border-color:var(--acc)}
+.tabs a.suchbtn.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.tabs a.suchbtn.on svg{color:var(--onacc)}
+.tabs a.suchbtn.on::after{display:none}
+.kpis{margin-top:30px}
+@media (max-width:640px){.tabs a.suchbtn{order:11;flex-basis:100%;justify-content:center;margin:6px 0 0;min-height:44px}}

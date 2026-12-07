@@ -145,7 +145,6 @@ function head() {
   const l = latest(), neu = JOBS.filter(j => j.erfasst === l), gut = JOBS.filter(j => j.score >= 60);
   const best = JOBS.filter(aktiv).filter(j => j.erfasst >= daysAgo(l || dstr(new Date()), 6)).reduce((a, j) => j.score > a.score ? j : a, { score: 0 });
   $('kicker').innerHTML = `<span class="led"></span><span>Live</span><span>·</span><b>${l ? esc(fmtDay(l)) : 'kein Lauf'}</b>`;
-  $('lead').innerHTML = (best.titel ? `Stärkstes Signal der Woche: <b>${esc(best.titel)}</b> bei <b>${esc(best.firma)}</b>, ${best.score} Punkte.` : 'Heute ist es ruhig im Radar.');
   const s1 = serie(14, l => l.length), s2 = serie(14, l => l.filter(j => j.score >= 60).length);
   let kum = 0; const s3 = serie(14, l => (kum += l.filter(j => j.score >= 60).length)), s4 = serie(14, l => l.reduce((m, j) => Math.max(m, j.score), 0));
   const delta = s => { const a = s[s.length - 1], b = s[s.length - 2] || 0, d = a - b; return d > 0 ? `<span class="d up">+${d} ggü. Vortag</span>` : d < 0 ? `<span class="d">${d} ggü. Vortag</span>` : '<span class="d">wie am Vortag</span>' };
@@ -675,11 +674,10 @@ function kfKey() { const l = sichtbar(); return $('drawer').classList.contains('
 function hilfe(an) { $('helpwrap').hidden = !an }
 document.addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase(), tippt = ['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(true); return }
   if (e.key === 'Escape') { if (!$('palwrap').hidden) palette(false); else if (!$('helpwrap').hidden) hilfe(false); else closeJob(); return }
   if (tippt || e.ctrlKey || e.metaKey || e.altKey || !$('palwrap').hidden) return;
   const k = e.key, open = $('drawer').classList.contains('open');
-  if (k === '/') { e.preventDefault(); palette(true) }
+  if (k === '/') { e.preventDefault(); $('q').focus(); $('q').select() }
   else if (k === '?') hilfe($('helpwrap').hidden)
   else if (/^[1-6]$/.test(k)) { const v = ['briefing', 'karte', 'firmen', 'dashboard', 'bewerbungen', 'suche'][+k - 1]; if (!['bewerbungen', 'suche'].includes(v) || token()) location.hash = v }
   else if (k === 'j' || k === 'k') { e.preventDefault(); if (open) navStep(k === 'j' ? 1 : -1); else kfSet(KF.i + (k === 'j' ? 1 : -1)) }
@@ -723,7 +721,6 @@ $('palq').onkeydown = e => {
 $('pall').onclick = e => { const li = e.target.closest('li'); if (!li) return; const x = PAL.items[+li.dataset.i]; palette(false); x.fn() };
 $('pall').onmousemove = e => { const li = e.target.closest('li'); if (li && +li.dataset.i !== PAL.i) { PAL.i = +li.dataset.i; palRender() } };
 $('palwrap').onclick = e => { if (e.target === $('palwrap')) palette(false) };
-$('cmdbtn').onclick = () => palette(true);
 
 // ---------- Scan beim Einblenden, Maus-Effekte, klebende Marke ----------
 const IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); IO.unobserve(en.target) } }), { rootMargin: '0px 0px -8% 0px' }) : null;
@@ -759,7 +756,7 @@ async function load() {
       const r = await fetch(CFG.csvUrl, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       JOBS = toJobs(parseCSV(await r.text()));
     }
-  } catch (err) { $('kicker').innerHTML = '<span class="led off"></span><span>Daten nicht erreichbar</span>'; $('lead').textContent = 'Das Google Sheet hat nicht geantwortet. Bitte später neu laden.'; return }
+  } catch (err) { $('kicker').innerHTML = '<span class="led off"></span><span>Daten nicht erreichbar</span>'; $('kicker').title = 'Das Google Sheet hat nicht geantwortet. Bitte später neu laden.'; return }
   BYKEY = Object.fromEntries(JOBS.map(j => [j.key, j]));
   segP(); segS();
   radarData(); head(); RUHIG ? radarDraw(performance.now()) : requestAnimationFrame(radarLoop);
