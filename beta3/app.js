@@ -107,7 +107,7 @@ const PGS = {
   keine: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/></svg>'
 };
 const pg = (p, big) => `<span class="pg ${String(p).toLowerCase()}${big ? ' big' : ''}" aria-hidden="true">${PGS[p] || PGS.keine}</span>`;
-const ring = (s, cls = '') => `<span class="ring ${cls}" style="--p:${s};--c:${s >= 70 ? 'var(--acc)' : s >= 50 ? 'var(--acc2)' : '#5f5d59'}"><b>${s}</b></span>`;
+const ring = (s, cls = '') => `<span class="ring ${cls}" style="--p:${s};--c:${s >= 70 ? 'var(--acc)' : s >= 50 ? 'var(--acc2)' : 'var(--dim)'}"><b>${s}</b></span>`;
 const GES = () => { try { return JSON.parse(localStorage.getItem('jr_gesehen') || '{}') } catch (e) { return {} } };
 const heute = () => dstr(new Date());
 const gesehen = key => Object.values(GES()).some(l => l.includes(key));
@@ -177,15 +177,30 @@ function statusbar() {
   const n = (GES()[heute()] || []).length, z = ZIEL(), C = 2 * Math.PI * 5;
   const src = ['Arbeitsagentur', 'Indeed', 'LinkedIn', 'Firmenseiten'].map(k => `<span class="it hide-s"><span class="led${q[k] ? '' : ' off'}"></span>${k} <b>${q[k] || 0}</b></span>`).join('');
   $('sbin').innerHTML = `<span class="it"><span class="led"></span>Tageslauf 07:00 · zuletzt <b>${l ? esc(fmtShort(l)) : '–'}</b></span><span class="sep hide-s"></span>${src}
-    <span class="sep hide-s"></span><span class="it hide-s">KI-Kosten <b>~2 ct</b>/Lauf</span><span class="grow"></span>
+    <span class="sep hide-s"></span><span class="it hide-s">KI-Kosten <b>~2 Cent</b> pro Lauf</span><span class="grow"></span>
     <button class="it" id="sbGoal" title="Tagesziel"><svg class="minigoal" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke="rgba(255,255,255,.12)"/><circle cx="7" cy="7" r="5" stroke="${n >= z ? 'var(--ok)' : 'var(--acc)'}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, n / z))}"/></svg>Ziel <b>${n}/${z}</b></button>
+    <span class="it farbwahl" title="Farbschema">${FARBEN.map(([k, n, c]) => `<i data-farbe="${k}" class="${(document.documentElement.dataset.farbe || '') === k ? 'on' : ''}" style="background:${c}" title="${n}" role="button" aria-label="Farbe ${n}"></i>`).join('')}</span>
     <button class="it hide-s" id="sbHelp"><kbd>?</kbd> Kürzel</button><span class="it"><b id="clock"></b></span>`;
   $('sbGoal').onclick = () => { window.scrollTo({ top: 0, behavior: RUHIG ? 'auto' : 'smooth' }) };
   $('sbHelp').onclick = () => hilfe(true);
+  document.querySelectorAll('.farbwahl i').forEach(i => i.onclick = () => farbe(i.dataset.farbe));
   uhr();
 }
 function uhr() { if ($('clock')) $('clock').textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }
 setInterval(uhr, 20000);
+
+// ---------- Farbschema (A/B) ----------
+const FARBEN = [['', 'Zinnober', '#ff5a36'], ['lila', 'Lila', '#a77bff'], ['matrix', 'Matrix', '#2bff88']];
+const TC = {};
+function farbeLesen() { const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim().replace(/\s/g, '');
+  Object.assign(TC, { a: g('--a'), a2: g('--a2'), a3: g('--a3'), topo: g('--topo'), ink: g('--inkr') }) }
+function farbe(f) {
+  if (f) document.documentElement.dataset.farbe = f; else delete document.documentElement.dataset.farbe;
+  try { localStorage.setItem('jr_farbe', f) } catch (e) {}
+  const u = new URL(location.href); if (f) u.searchParams.set('farbe', f); else u.searchParams.delete('farbe'); history.replaceState(null, '', u);
+  farbeLesen(); topo(); if (JOBS.length) { statusbar(); renderView(); if (RUHIG) { radarDraw(performance.now()); bgDraw(performance.now()) } }
+}
+farbeLesen();
 
 // ---------- Radar ----------
 const radar = { blips: [], t0: performance.now(), period: 9000, last: 0 };
@@ -207,7 +222,7 @@ function radarDraw(now) {
   if (cv.width !== W) { cv.width = W; cv.height = W }
   const x = cv.getContext('2d'), c = W / 2, R = W / 2 - 12 * dpr, TAU = Math.PI * 2;
   x.clearRect(0, 0, W, W);
-  const g = x.createRadialGradient(c, c, 0, c, c, R); g.addColorStop(0, 'rgba(255,90,54,.07)'); g.addColorStop(.7, 'rgba(255,255,255,.012)'); g.addColorStop(1, 'rgba(255,255,255,.03)');
+  const g = x.createRadialGradient(c, c, 0, c, c, R); g.addColorStop(0, `rgba(${TC.a},.07)`); g.addColorStop(.7, 'rgba(255,255,255,.012)'); g.addColorStop(1, 'rgba(255,255,255,.03)');
   x.fillStyle = g; x.beginPath(); x.arc(c, c, R, 0, TAU); x.fill();
   // Ticks am Rand
   for (let i = 0; i < 120; i++) { const a = i / 120 * TAU, long = i % 10 === 0, r1 = R + 2 * dpr, r2 = R + (long ? 9 : 5) * dpr;
@@ -223,11 +238,11 @@ function radarDraw(now) {
     radar.last = ang;
     const span = 1.25;
     if (x.createConicGradient) {
-      const cg = x.createConicGradient(ang - span, c, c); cg.addColorStop(0, 'rgba(255,90,54,0)'); cg.addColorStop(span / TAU, 'rgba(255,90,54,.26)'); cg.addColorStop(span / TAU + .001, 'rgba(255,90,54,0)');
+      const cg = x.createConicGradient(ang - span, c, c); cg.addColorStop(0, `rgba(${TC.a},0)`); cg.addColorStop(span / TAU, `rgba(${TC.a},.26)`); cg.addColorStop(span / TAU + .001, `rgba(${TC.a},0)`);
       x.fillStyle = cg; x.beginPath(); x.moveTo(c, c); x.arc(c, c, R, ang - span, ang); x.closePath(); x.fill();
     }
-    const lg = x.createLinearGradient(c, c, c + Math.cos(ang) * R, c + Math.sin(ang) * R); lg.addColorStop(0, 'rgba(255,138,92,.2)'); lg.addColorStop(1, 'rgba(255,160,120,.95)');
-    x.save(); x.shadowColor = 'rgba(255,90,54,.8)'; x.shadowBlur = 12 * dpr; x.strokeStyle = lg; x.lineWidth = 1.6 * dpr;
+    const lg = x.createLinearGradient(c, c, c + Math.cos(ang) * R, c + Math.sin(ang) * R); lg.addColorStop(0, `rgba(${TC.a2},.2)`); lg.addColorStop(1, `rgba(${TC.a3},.95)`);
+    x.save(); x.shadowColor = `rgba(${TC.a},.8)`; x.shadowBlur = 12 * dpr; x.strokeStyle = lg; x.lineWidth = 1.6 * dpr;
     x.beginPath(); x.moveTo(c, c); x.lineTo(c + Math.cos(ang) * R, c + Math.sin(ang) * R); x.stroke(); x.restore();
   }
   radar.labs = [];
@@ -237,16 +252,16 @@ function radarDraw(now) {
     const since = (((ang - b.a) % TAU) + TAU) % TAU, ts = since / TAU * radar.period;
     const floor = b.top ? 0.3 : b.fresh ? 0.18 : 0.07, hov = b === radar.hover;
     const al = RUHIG ? (b.top ? .9 : .6) : Math.max(floor, Math.exp(-ts / 1700));
-    const col = b.j.score >= 70 ? '255,90,54' : b.j.score >= 50 ? '255,165,125' : '190,184,176';
+    const col = b.j.score >= 70 ? TC.a : b.j.score >= 50 ? TC.a3 : '190,184,176';
     const size = (b.top ? 4.6 : 3) * dpr * (hov ? 1.5 : 1);
     if (al > .25) { const h = x.createRadialGradient(px, py, 0, px, py, size * 5); h.addColorStop(0, `rgba(${col},${.35 * al})`); h.addColorStop(1, `rgba(${col},0)`); x.fillStyle = h; x.beginPath(); x.arc(px, py, size * 5, 0, TAU); x.fill() }
     x.fillStyle = `rgba(${col},${hov ? 1 : al})`; x.beginPath(); x.arc(px, py, size, 0, TAU); x.fill();
     if (!RUHIG && ts < 1700) { const k = ts / 1700; x.strokeStyle = `rgba(${col},${(1 - k) * .7})`; x.lineWidth = 1.2 * dpr; x.beginPath(); x.arc(px, py, size + k * 24 * dpr, 0, TAU); x.stroke() }
     const lab = (b.top && al > .35 && !radar.labs.some(q => Math.hypot(q[0] - px, q[1] - py) < 26 * dpr)) || hov;
-    if (lab) { radar.labs.push([px, py]); x.fillStyle = `rgba(236,235,231,${hov ? 1 : al})`; x.font = `600 ${11 * dpr}px "JetBrains Mono", monospace`; x.fillText(String(b.j.score), px + size + 5 * dpr, py - size - 2 * dpr) }
+    if (lab) { radar.labs.push([px, py]); x.fillStyle = `rgba(${TC.ink},${hov ? 1 : al})`; x.font = `600 ${11 * dpr}px "JetBrains Mono", monospace`; x.fillText(String(b.j.score), px + size + 5 * dpr, py - size - 2 * dpr) }
   }
-  x.fillStyle = '#ff5a36'; x.beginPath(); x.arc(c, c, 3.5 * dpr, 0, TAU); x.fill();
-  x.strokeStyle = 'rgba(255,90,54,.4)'; x.lineWidth = dpr; x.beginPath(); x.arc(c, c, 9 * dpr, 0, TAU); x.stroke();
+  x.fillStyle = `rgb(${TC.a})`; x.beginPath(); x.arc(c, c, 3.5 * dpr, 0, TAU); x.fill();
+  x.strokeStyle = `rgba(${TC.a},.4)`; x.lineWidth = dpr; x.beginPath(); x.arc(c, c, 9 * dpr, 0, TAU); x.stroke();
 }
 function radarLoop(now) { if (!document.hidden) radarDraw(now); requestAnimationFrame(radarLoop) }
 function radarHit(e) {
@@ -278,7 +293,7 @@ function topo() {
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const X = i * st / 260, Y = j * st / 260; f[j * cols + i] = noise2(X, Y) * .62 + noise2(X * 2.1 + 9, Y * 2.1 + 3) * .28 + noise2(X * 4.3, Y * 4.3) * .1 }
   const L = 16;
   for (let l = 1; l < L; l++) {
-    const t = l / L; x.strokeStyle = l % 4 === 0 ? 'rgba(255,255,255,.055)' : 'rgba(255,255,255,.026)'; x.lineWidth = 1; x.beginPath();
+    const t = l / L; x.strokeStyle = l % 4 === 0 ? `rgba(${TC.topo},.055)` : `rgba(${TC.topo},.026)`; x.lineWidth = 1; x.beginPath();
     for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
       const a = f[j * cols + i], b = f[j * cols + i + 1], c = f[(j + 1) * cols + i + 1], d = f[(j + 1) * cols + i];
       const k = (a > t) | (b > t) << 1 | (c > t) << 2 | (d > t) << 3; if (k === 0 || k === 15) continue;
@@ -300,8 +315,8 @@ function bgDraw(now) {
   const r = $('radar').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = Math.hypot(innerWidth, innerHeight) * 1.1;
   BG.pulses = BG.pulses.filter(t0 => (now - t0) * .17 < maxR);
   for (const t0 of BG.pulses) { const rr = (now - t0) * .17 + r.width * .45, k = rr / maxR, a = .16 * Math.pow(1 - k, 1.6);
-    x.strokeStyle = `rgba(255,90,54,${a})`; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.stroke();
-    x.strokeStyle = `rgba(255,90,54,${a * .45})`; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, rr - 5, 0, 7); x.stroke() }
+    x.strokeStyle = `rgba(${TC.a},${a})`; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.stroke();
+    x.strokeStyle = `rgba(${TC.a},${a * .45})`; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, rr - 5, 0, 7); x.stroke() }
 }
 function bgLoop(now) { if (!document.hidden) bgDraw(now); requestAnimationFrame(bgLoop) }
 
@@ -353,7 +368,7 @@ function mapRender() {
     iconCreateFunction: cl => { const n = cl.getChildCount(), s = n < 5 ? 40 : n < 15 ? 50 : 62; return L.divIcon({ html: `<div class="cluster" style="width:${s}px;height:${s}px">${n}</div>`, className: '', iconSize: [s, s] }) } });
   const list = mapJobs(), ohne = list.filter(j => !j.ll);
   for (const j of list.filter(j => j.ll)) {
-    const col = j.score >= 70 ? '#ff5a36' : j.score >= 50 ? '#ffa57d' : '#6b6862';
+    const col = j.score >= 70 ? `rgb(${TC.a})` : j.score >= 50 ? `rgb(${TC.a3})` : '#6b6862';
     const m = L.marker(j.ll, { icon: L.divIcon({ html: `<div class="mk" style="background:${col}"></div>`, className: '', iconSize: [12, 12] }), title: j.titel });
     m.job = j; m.on('click', () => openJob(j.key)); M.layer.addLayer(m);
   }
@@ -407,7 +422,7 @@ function heatmap(list) {
     const lv = !n ? 0 : g === 0 ? 1 : g < 3 ? 2 : g < 6 ? 3 : 4;
     cells.push(`<i data-l="${lv}"${k === dstr(end) ? ' class="today"' : ''} title="${fmtShort(k)}: ${n} Stellen, ${g} passend"></i>`) }
   return `<div class="card full"><h3>Aktivität der letzten 16 Wochen <span class="lbl">${akt} Lauftage · ${tot} passende Treffer</span></h3><div class="heatwrap"><div class="heatdays"><span>Mo</span><span></span><span>Mi</span><span></span><span>Fr</span><span></span><span>So</span></div><div class="heat">${cells.join('')}</div></div>
-    <div class="heatlegend">weniger <i style="background:rgba(255,255,255,.05)"></i><i style="background:rgba(255,90,54,.25)"></i><i style="background:rgba(255,90,54,.45)"></i><i style="background:rgba(255,90,54,.7)"></i><i style="background:var(--acc)"></i> mehr passende Treffer</div></div>`;
+    <div class="heatlegend">weniger <i style="background:rgba(255,255,255,.05)"></i><i style="background:rgba(var(--a),.25)"></i><i style="background:rgba(var(--a),.45)"></i><i style="background:rgba(var(--a),.7)"></i><i style="background:var(--acc)"></i> mehr passende Treffer</div></div>`;
 }
 function dashboard() {
   const L2 = JOBS.filter(match), bins = ['0–19', '20–39', '40–59', '60–79', '80–100'];
