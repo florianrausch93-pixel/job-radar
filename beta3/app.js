@@ -362,11 +362,11 @@ const DotLayer = window.L ? L.Layer.extend({
     const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, sz.x, sz.y);
     const z = m.getZoom(), r = Math.max(.9, Math.min(3.4, .95 * Math.pow(1.55, z - 5))), b = m.getBounds().pad(.05);
     const s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast(), hot = [];
-    x.fillStyle = `rgba(${TC.ink},.2)`; x.beginPath();
+    x.fillStyle = `rgba(${TC.ink},.09)`; x.beginPath();
     for (const d of EUDOTS) { if (d[0] < s || d[0] > n || d[1] < w || d[1] > e) continue; const p = m.latLngToContainerPoint([d[0], d[1]]);
       if (d[2] > .04) hot.push([p.x, p.y, d[2]]); else { x.moveTo(p.x + r, p.y); x.arc(p.x, p.y, r, 0, 6.283) } }
     x.fill();
-    for (const [px, py, h] of hot) { x.fillStyle = `rgba(${TC.a},${.25 + .75 * h})`; x.beginPath(); x.arc(px, py, r * (1 + .7 * h), 0, 6.283); x.fill() }
+    for (const [px, py, h] of hot) { x.fillStyle = `rgba(${TC.a},${.15 + .55 * h})`; x.beginPath(); x.arc(px, py, r * (1 + .7 * h), 0, 6.283); x.fill() }
     x.globalCompositeOperation = 'lighter';
     for (const [px, py, h] of hot) if (h > .35) { const g = x.createRadialGradient(px, py, 0, px, py, r * 7); g.addColorStop(0, `rgba(${TC.a},${.14 * h})`); g.addColorStop(1, `rgba(${TC.a},0)`); x.fillStyle = g; x.fillRect(px - r * 7, py - r * 7, r * 14, r * 14) }
     x.globalCompositeOperation = 'source-over' }
@@ -382,9 +382,8 @@ function mapInit() {
   const gr = (v, p, n) => Math.abs(v).toFixed(2).replace('.', ',') + '° ' + (v >= 0 ? p : n);
   const zeig = ll => { hud.innerHTML = `<b>${gr(ll.lat, 'N', 'S')}</b> · ${gr(ll.lng, 'O', 'W')}<br>Zoom ${M.map.getZoom().toFixed(1).replace('.', ',')}` };
   M.map.on('mousemove', e => zeig(e.latlng)); M.map.on('zoomend moveend', () => zeig(M.map.getCenter())); zeig(M.map.getCenter());
-  L.marker([49.8728, 8.6512], { interactive: false, keyboard: false, zIndexOffset: -1000, icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div class="basis"><i></i><i></i><b></b></div>' }) }).addTo(M.map);
 }
-function mapJobs() { return JOBS.filter(j => match(j) && aktiv(j)) }
+function mapJobs() { return JOBS.filter(j => match(j) && aktiv(j)).concat(vJobs().filter(j => match(j) && aktiv(j))) }
 function panel(title, list, zoomFn) {
   list.sort((a, b) => b.score - a.score);
   const avg = list.length ? Math.round(list.reduce((s, j) => s + j.score, 0) / list.length) : 0;
@@ -396,12 +395,16 @@ function mapRender() {
   mapInit();
   if (M.layer) M.map.removeLayer(M.layer);
   M.layer = L.markerClusterGroup({ zoomToBoundsOnClick: false, showCoverageOnHover: false, spiderfyOnMaxZoom: true, maxClusterRadius: 60,
-    iconCreateFunction: cl => { const n = cl.getChildCount(), s = n < 5 ? 40 : n < 15 ? 50 : 62; return L.divIcon({ html: `<div class="cluster" style="width:${s}px;height:${s}px">${n}</div>`, className: '', iconSize: [s, s] }) } });
+    iconCreateFunction: cl => { const n = cl.getChildCount(), s = n < 5 ? 40 : n < 15 ? 50 : 62, c = {};
+      cl.getAllChildMarkers().forEach(m => { c[m.job.stadt] = (c[m.job.stadt] || 0) + 1 });
+      const st = Object.keys(c).sort((a, b) => c[b] - c[a]), lab = st[0] + (st.length > 1 ? ' +' + (st.length - 1) : '');
+      return L.divIcon({ html: `<div class="cluster" style="width:${s}px;height:${s}px">${n}</div><span class="clab">${esc(lab)}</span>`, className: 'clwrap', iconSize: [s, s] }) } });
   const list = mapJobs(), ohne = list.filter(j => !j.ll);
   dotHeat(list); if (M.dots) M.dots.draw();
   for (const j of list.filter(j => j.ll)) {
     const col = j.score >= 70 ? `rgb(${TC.a})` : j.score >= 50 ? `rgb(${TC.a3})` : '#6b6862';
-    const m = L.marker(j.ll, { icon: L.divIcon({ html: `<div class="mk" style="color:${col}"></div>`, className: '', iconSize: [10, 10] }), title: j.titel });
+    const m = L.marker(j.ll, { icon: L.divIcon({ html: `<div class="mk${j.verlauf ? ' mkv' : ''}" style="color:${col}"></div>`, className: 'mkwrap', iconSize: [10, 10] }) });
+    m.bindTooltip(`<b>${esc(j.stadt)}</b><span>${esc(j.titel)} · ${j.score}${j.verlauf ? ' · eigene Suche' : ''}</span>`, { direction: 'top', offset: [0, -8], className: 'maptip' });
     m.job = j; m.on('click', () => openJob(j.key)); M.layer.addLayer(m);
   }
   M.layer.on('clusterclick', e => {
@@ -527,7 +530,8 @@ function sJob(s) {
 // Suchverlauf (Flo 07.12.): jede Eigene Suche bleibt im privaten Tab „Suchverlauf“ und erscheint im Briefing beim Tag der Suche
 function vJob(s) {
   const j = sJob(s); j.key = 'V:' + s.key; SRAW[j.key] = s;
-  const st = stadt(s.ort || ''); if (st.ll) j.ll = st.ll;
+  const st = stadt(s.ort || ''); j.stadt = st.name || j.stadt;
+  if (st.ll) { const a = hash(s.key + 'v') * 6.283, d = 0.012 + hash(s.key) * 0.03; j.ll = [st.ll[0] + Math.sin(a) * d * 0.65, st.ll[1] + Math.cos(a) * d] }
   j.erfasst = String(s.vZeit || '').slice(0, 10); j.verlauf = s.vSuche || 'Eigene Suche'; j.vZeit = s.vZeit || '';
   BYKEY[j.key] = j; return j;
 }
