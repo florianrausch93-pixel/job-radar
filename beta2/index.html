@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Florian's Job Radar</title>
+<meta name="theme-color" content="#F8F6DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Rokkitt:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="hero">
+  <div class="wrap heroin">
+    <div class="herotext">
+      <div class="kicker" id="kicker">Briefing wird geladen</div>
+      <h1 id="title"><span>Florian's</span><span>Job Radar</span></h1>
+      <p class="lead" id="lead">Stellen aus Arbeitsagentur, Indeed und LinkedIn, von KI bewertet, nach Passung sortiert.</p>
+      <div id="stamp"></div>
+      <div class="figbox" id="figbox"></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="radar" id="radarbox">
+      <canvas id="radar" aria-label="Radar mit den bestbewerteten Stellen"></canvas>
+      <div class="radarlegend">Je näher an der Mitte, desto höher der Fit-Score</div>
+    </div>
+  </div>
+</header>
+<div class="ticker" id="ticker" aria-label="Neueste Treffer" hidden></div>
+
+<nav class="tabs" id="tabs">
+  <div class="wrap tabsin">
+    <a href="#briefing" data-v="briefing">Briefing</a>
+    <a href="#karte" data-v="karte">Karte</a>
+    <a href="#firmen" data-v="firmen">Firmentypen</a>
+    <a href="#dashboard" data-v="dashboard">Dashboard</a>
+    <a href="#bewerbungen" data-v="bewerbungen" class="nurflo">Bewerbungen</a>
+    <a href="#suche" data-v="suche" class="nurflo">Eigene Suche</a>
+    <span class="grow"></span>
+    <label class="search"><span class="sr">Suche</span><input type="search" id="q" placeholder="Titel, Firma, Ort"></label>
+  </div>
+  <div class="wrap filters">
+    <div class="seg" id="fP" role="group" aria-label="Persona"></div>
+    <div class="seg" id="fS" role="group" aria-label="Mindest-Score"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="view" id="v-briefing">
+    <div id="tdt"></div>
+    <div class="sechead"><h2>Top 5 der letzten 7 Tage</h2><p>Höchster Fit-Score zuerst. Ein Klick öffnet Begründung, Lücken und Rechnung.</p></div>
+    <div class="top" id="top"></div>
+    <div class="sechead"><h2>Alle Stellen nach Tagen</h2><p>Pro Tag nach Persona gruppiert. Aussortierte (Score ≤ 10) bleiben eingeklappt.</p></div>
+    <div id="days"></div>
+  </section>
+
+  <section class="view" id="v-karte" hidden>
+    <div class="sechead"><h2>Wo die Stellen sind</h2><p>Zahlen sind Cluster. Ein Klick zeigt rechts alle Stellen darin, „Hineinzoomen“ öffnet die Ebene darunter.</p></div>
+    <div class="citychips" id="citychips"></div>
+    <div class="mapgrid">
+      <div class="mapbox"><div id="map"></div></div>
+      <aside class="mappanel" id="mappanel"><div class="empty">Wähle einen Cluster oder eine Stadt.</div></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-firmen" hidden>
+    <div class="sechead"><h2>Nach Firmentyp</h2><p>Von der KI eingeordnet: Start-up, Scale-up, Mittelstand, Konzern, öffentlicher Dienst oder Beratung.</p></div>
+    <div class="lanes" id="lanes"></div>
+  </section>
+
+  <section class="view" id="v-dashboard" hidden>
+    <div class="sechead"><h2>Dashboard</h2><p>Alle erfassten Stellen. Farbe = passend (Score ab 60), grau = Rest.</p></div>
+    <div class="dgrid" id="dash"></div>
+    <div class="nurblock" id="lern"></div>
+  </section>
+
+  <section class="view" id="v-bewerbungen" hidden>
+    <div class="sechead"><h2>Bewerbungen</h2><p>Dein Trichter von „gefunden“ bis „Angebot“. Status, Stern und Notiz setzt du in der Detailansicht jeder Stelle. Nur für dich sichtbar.</p></div>
+    <div class="funnel" id="funnel"></div>
+    <div class="kanban" id="kanban"></div>
+  </section>
+
+  <section class="view" id="v-suche" hidden>
+    <div class="sechead"><h2>Eigene Suche</h2><p>Persona laden, Region wählen, los. Die Suche läuft im Hintergrund über dein Google-Konto und dauert ein bis zwei Minuten. Ergebnisse landen nicht im Sheet.</p></div>
+    <div class="sform" id="sform">
+      <div class="sblock" id="sSaved" hidden><h3>Gespeicherte Suchen</h3><div class="saved" id="sSavedList"></div>
+        <p class="hint">Klick lädt die Suche. „täglich“ heißt: läuft jeden Morgen gegen 8 Uhr mit, gute neue Treffer (ab 60) landen automatisch im Radar.</p></div>
+      <div class="sblock"><h3>1 · Personas laden</h3><div class="seg" id="sPers"></div>
+        <div class="terms" id="sTerms"></div>
+        <form class="addterm" id="sAdd"><input id="sNew" placeholder="Eigenen Begriff ergänzen, z. B. Head of People" maxlength="60"><button class="btn">Hinzufügen</button></form>
+        <p class="hint" id="sCount"></p></div>
+      <div class="sblock"><h3>2 · Region</h3><div class="seg" id="sReg"></div>
+        <div class="row"><label>Ort<input id="sOrt"></label><label>Land<select id="sLand"><option>DE</option><option>AT</option><option>CH</option></select></label>
+          <label>Umkreis km<input id="sKm" type="number" min="0" max="200" step="10"></label></div></div>
+      <div class="sblock"><h3>3 · Filter</h3>
+        <div class="row"><label>Zeitraum<select id="sTage"><option value="3">3 Tage</option><option value="7" selected>7 Tage</option><option value="14">14 Tage</option><option value="30">30 Tage</option></select></label>
+          <label class="ck"><input type="checkbox" id="sBA" checked> Arbeitsagentur</label><label class="ck"><input type="checkbox" id="sIN" checked> Indeed</label><label class="ck"><input type="checkbox" id="sLI" checked> LinkedIn</label></div>
+        <div class="row"><label class="ck"><input type="checkbox" id="sKI" checked> KI bewertet die Treffer</label>
+          <label>höchstens<select id="sMax"><option>10</option><option selected>20</option><option>30</option></select></label></div>
+        <p class="hint">Bewertung kostet ca. 0,1 Cent pro Stelle, Indeed bis zu 0,50 $, LinkedIn bis zu 0,20 $ pro Suche.</p></div>
+      <div class="sgo"><button class="btn prim big" id="sGo">Suche starten</button><input id="sName" class="sname" hidden maxlength="60" placeholder="Name der Suche"><button class="btn" id="sSave">Suche speichern</button><span class="hint" id="sState"></span></div>
+    </div>
+    <div id="sOut"></div>
+  </section>
+</main>
+
+<footer class="wrap foot" id="foot">Daten: Google Sheet, täglich 07:00 befüllt von n8n (Arbeitsagentur + Indeed, Bewertung per KI). KI urteilt, Code rechnet. Florian's Job Radar, Abschlussprojekt KI-Manager.</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" tabindex="-1"></aside>
+<div id="note" role="status" hidden></div>
+
+<script src="../config.js?v=6"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="staedte.js?v=6"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
