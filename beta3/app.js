@@ -192,7 +192,7 @@ function farbe(f) {
   if (f) document.documentElement.dataset.farbe = f; else delete document.documentElement.dataset.farbe;
   try { localStorage.setItem('jr_farbe', f) } catch (e) {}
   const u = new URL(location.href); if (f) u.searchParams.set('farbe', f); else u.searchParams.delete('farbe'); history.replaceState(null, '', u);
-  farbeLesen(); topo(); if (M.geo) M.geo.setStyle(geoStil); if (JOBS.length) { statusbar(); renderView(); if (RUHIG) { radarDraw(performance.now()); bgDraw(performance.now()) } }
+  farbeLesen(); topo(); if (M.geo) M.geo.setStyle(geoStil); if (M.dots) M.dots.draw(); if (JOBS.length) { statusbar(); renderView(); if (RUHIG) { radarDraw(performance.now()); bgDraw(performance.now()) } }
 }
 farbeLesen();
 
@@ -340,20 +340,46 @@ function briefing() {
 
 // ---------- Ansicht: Karte ----------
 const M = { map: null, layer: null };
-function geoStil(f) { const de = f.properties.land === 'DE';
-  return { color: `rgba(${TC.ink},${de ? .32 : .2})`, weight: de ? 1 : 1, dashArray: de ? null : '3 4', fillColor: `rgb(${TC.a})`, fillOpacity: de ? .035 : .015 } }
+// Karte (07.12.): Europa als Punktraster, Punkte glühen dort, wo Stellen liegen. Ländergrenzen nur als Hauch.
+function geoStil() { return { color: `rgba(${TC.ink},.10)`, weight: .8, fill: false, interactive: false } }
+const EUDOTS = (() => { const E = window.EU; if (!E) return []; const d = [];
+  E.rows.forEach((r, ri) => { const lat = E.b.n - ri * E.sy; for (let k = 0; k < r.length; k += 2) for (let i = r[k]; i < r[k] + r[k + 1]; i++) d.push([lat, E.b.w + i * E.sx, 0]) }); return d })();
+function dotHeat(list) {
+  const pts = list.filter(j => j.ll).map(j => [j.ll[0], j.ll[1], j.score >= 70 ? 1 : j.score >= 50 ? .7 : .4]);
+  for (const d of EUDOTS) { let h = 0; const c = Math.cos(d[0] * Math.PI / 180);
+    for (const p of pts) { const dy = d[0] - p[0], dx = (d[1] - p[1]) * c, q = dx * dx + dy * dy; if (q < 1.2) h += p[2] * Math.exp(-q / .18) }
+    d[2] = Math.min(1, h) }
+}
+const DotLayer = window.L ? L.Layer.extend({
+  onAdd(map) { this._m = map; const c = this._c = L.DomUtil.create('canvas', 'dotcanvas'); map.getContainer().insertBefore(c, map.getContainer().firstChild);
+    this._f = () => this.draw(); map.on('move zoom resize viewreset', this._f); this.draw() },
+  onRemove(map) { map.off('move zoom resize viewreset', this._f); this._c.remove() },
+  draw() { const m = this._m, c = this._c, sz = m.getSize(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== sz.x * dpr || c.height !== sz.y * dpr) { c.width = sz.x * dpr; c.height = sz.y * dpr; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px' }
+    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, sz.x, sz.y);
+    const z = m.getZoom(), r = Math.max(.9, Math.min(3.4, .95 * Math.pow(1.55, z - 5))), b = m.getBounds().pad(.05);
+    const s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast(), hot = [];
+    x.fillStyle = `rgba(${TC.ink},.2)`; x.beginPath();
+    for (const d of EUDOTS) { if (d[0] < s || d[0] > n || d[1] < w || d[1] > e) continue; const p = m.latLngToContainerPoint([d[0], d[1]]);
+      if (d[2] > .04) hot.push([p.x, p.y, d[2]]); else { x.moveTo(p.x + r, p.y); x.arc(p.x, p.y, r, 0, 6.283) } }
+    x.fill();
+    for (const [px, py, h] of hot) { x.fillStyle = `rgba(${TC.a},${.25 + .75 * h})`; x.beginPath(); x.arc(px, py, r * (1 + .7 * h), 0, 6.283); x.fill() }
+    x.globalCompositeOperation = 'lighter';
+    for (const [px, py, h] of hot) if (h > .35) { const g = x.createRadialGradient(px, py, 0, px, py, r * 7); g.addColorStop(0, `rgba(${TC.a},${.14 * h})`); g.addColorStop(1, `rgba(${TC.a},0)`); x.fillStyle = g; x.fillRect(px - r * 7, py - r * 7, r * 14, r * 14) }
+    x.globalCompositeOperation = 'source-over' }
+}) : null;
 function mapInit() {
   if (M.map || !window.L) return;
-  M.map = L.map('map', { zoomControl: true, scrollWheelZoom: true, zoomSnap: .25, minZoom: 5, maxZoom: 12, attributionControl: true, maxBounds: [[43.5, 2], [57, 20]] }).setView([50.6, 10.2], 6);
-  M.map.attributionControl.setPrefix('').addAttribution('Grenzen: DIVA-GIS, Natural Earth');
-  if (window.GEO) {
-    M.geo = L.geoJSON(window.GEO, { style: geoStil, onEachFeature: (f, l) => {
-      l.bindTooltip(f.properties.name, { sticky: true, direction: 'top', className: 'geotip', offset: [0, -8] });
-      l.on('mouseover', () => l.setStyle({ color: `rgb(${TC.a})`, weight: 1.5, fillOpacity: .1 }));
-      l.on('mouseout', () => M.geo.resetStyle(l));
-      l.on('click', () => M.map.flyToBounds(l.getBounds().pad(0.05), { duration: RUHIG ? 0 : .7 }));
-    } }).addTo(M.map);
-  }
+  M.map = L.map('map', { zoomControl: true, scrollWheelZoom: true, zoomSnap: .25, zoomAnimation: false, minZoom: 4, maxZoom: 11, attributionControl: true, maxBounds: [[33, -20], [70, 40]] }).setView([50.3, 9.5], 5.5);
+  M.map.attributionControl.setPrefix('').addAttribution('Karte: Natural Earth');
+  M.dots = new DotLayer().addTo(M.map);
+  if (window.EU) M.geo = L.geoJSON(window.EU.grenzen, { style: geoStil, interactive: false }).addTo(M.map);
+  const hud = L.DomUtil.create('div', 'maphud br', M.map.getContainer()), top = L.DomUtil.create('div', 'maphud tl', M.map.getContainer());
+  top.innerHTML = 'Europa · Raster 0,3°';
+  const gr = (v, p, n) => Math.abs(v).toFixed(2).replace('.', ',') + '° ' + (v >= 0 ? p : n);
+  const zeig = ll => { hud.innerHTML = `<b>${gr(ll.lat, 'N', 'S')}</b> · ${gr(ll.lng, 'O', 'W')}<br>Zoom ${M.map.getZoom().toFixed(1).replace('.', ',')}` };
+  M.map.on('mousemove', e => zeig(e.latlng)); M.map.on('zoomend moveend', () => zeig(M.map.getCenter())); zeig(M.map.getCenter());
+  L.marker([49.8728, 8.6512], { interactive: false, keyboard: false, zIndexOffset: -1000, icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div class="basis"><i></i><i></i><b></b></div>' }) }).addTo(M.map);
 }
 function mapJobs() { return JOBS.filter(j => match(j) && aktiv(j)) }
 function panel(title, list, zoomFn) {
@@ -369,9 +395,10 @@ function mapRender() {
   M.layer = L.markerClusterGroup({ zoomToBoundsOnClick: false, showCoverageOnHover: false, spiderfyOnMaxZoom: true, maxClusterRadius: 60,
     iconCreateFunction: cl => { const n = cl.getChildCount(), s = n < 5 ? 40 : n < 15 ? 50 : 62; return L.divIcon({ html: `<div class="cluster" style="width:${s}px;height:${s}px">${n}</div>`, className: '', iconSize: [s, s] }) } });
   const list = mapJobs(), ohne = list.filter(j => !j.ll);
+  dotHeat(list); if (M.dots) M.dots.draw();
   for (const j of list.filter(j => j.ll)) {
     const col = j.score >= 70 ? `rgb(${TC.a})` : j.score >= 50 ? `rgb(${TC.a3})` : '#6b6862';
-    const m = L.marker(j.ll, { icon: L.divIcon({ html: `<div class="mk" style="background:${col}"></div>`, className: '', iconSize: [12, 12] }), title: j.titel });
+    const m = L.marker(j.ll, { icon: L.divIcon({ html: `<div class="mk" style="color:${col}"></div>`, className: '', iconSize: [10, 10] }), title: j.titel });
     m.job = j; m.on('click', () => openJob(j.key)); M.layer.addLayer(m);
   }
   M.layer.on('clusterclick', e => {
@@ -389,7 +416,7 @@ function mapRender() {
     if (pts.length) M.map.flyToBounds(L.latLngBounds(pts).pad(0.4), { maxZoom: 11, duration: RUHIG ? 0 : 0.8 });
   };
   const pts = list.filter(j => j.ll).map(j => j.ll);
-  if (pts.length) M.map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 9 });
+  if (pts.length) M.map.fitBounds(L.latLngBounds(pts).pad(0.6), { maxZoom: 4.5 });
   if (!M.panelSet) { const top = Object.entries(byCity).sort((a, b) => b[1].length - a[1].length)[0]; if (top) panel(top[0], top[1].slice()); M.panelSet = true }
   setTimeout(() => M.map.invalidateSize(), 50);
 }
@@ -478,7 +505,13 @@ function sRegion(o) {
   if (r) { $('sOrt').value = r[0]; $('sLand').value = r[1]; $('sKm').value = r[2] } else { $('sOrt').value = ''; $('sOrt').focus() }
   sLand();
 }
-function sLand() { const de = $('sLand').value === 'DE'; $('sBA').disabled = !de; if (!de) $('sBA').checked = false; else if (!$('sBA').dataset.touched) $('sBA').checked = true }
+function sLand() {
+  const land = $('sLand').value, de = land === 'DE', eu = land === 'EU';
+  $('sBA').disabled = !de; if (!de) $('sBA').checked = false; else if (!$('sBA').dataset.touched) $('sBA').checked = true;
+  $('sIN').disabled = eu; $('sLI').disabled = eu; if (eu) { $('sIN').checked = false; $('sLI').checked = true } else if (!$('sIN').dataset.touched) $('sIN').checked = true;
+  $('sRemoteL').hidden = !eu; $('sEUhint').hidden = !eu; if (!eu) $('sRemote').checked = false;
+  $('sOrt').placeholder = eu ? 'z. B. Amsterdam, Niederlande' : '';
+}
 function sJob(s) {
   SRAW['S:' + s.key] = s;
   const st = stadt(s.ort);
@@ -510,13 +543,13 @@ async function uebernehmen(list) {
 }
 function sParams() {
   return { begriffe: sTerms().slice(0, MAXB), ort: $('sOrt').value.trim(), land: $('sLand').value, umkreis: +$('sKm').value || 30, tage: +$('sTage').value,
-    quellen: [$('sBA').checked && 'ba', $('sIN').checked && 'indeed', $('sLI').checked && 'linkedin'].filter(Boolean), bewerten: $('sKI').checked, maxBewerten: +$('sMax').value, _pers: S.pers.slice(), _terms: S.terms.slice(), _aus: [...S.aus] };
+    quellen: [$('sBA').checked && 'ba', $('sIN').checked && 'indeed', $('sLI').checked && 'linkedin'].filter(Boolean), remote: $('sLand').value === 'EU' && $('sRemote').checked, bewerten: $('sKI').checked, maxBewerten: +$('sMax').value, _pers: S.pers.slice(), _terms: S.terms.slice(), _aus: [...S.aus] };
 }
 function sLaden(x) {
   const p = x.params; S.pers = p._pers || []; S.terms = p._terms || p.begriffe.slice(); S.aus = new Set(p._aus || []);
   S.reg = REG.some(r => r[0] === p.ort) ? p.ort : ''; $('sOrt').value = p.ort; $('sLand').value = p.land || 'DE'; $('sKm').value = p.umkreis || 30;
   $('sTage').value = String(p.tage || 7); $('sBA').checked = (p.quellen || []).includes('ba'); $('sIN').checked = (p.quellen || []).includes('indeed'); $('sLI').checked = (p.quellen || []).includes('linkedin');
-  $('sKI').checked = p.bewerten !== false; $('sMax').value = String(p.maxBewerten || 20); suche(); note('„' + x.name + '“ geladen.');
+  sLand(); $('sBA').checked = (p.quellen || []).includes('ba'); $('sIN').checked = (p.quellen || []).includes('indeed'); $('sLI').checked = (p.quellen || []).includes('linkedin'); $('sRemote').checked = !!p.remote; $('sKI').checked = p.bewerten !== false; $('sMax').value = String(p.maxBewerten || 20); suche(); note('„' + x.name + '“ geladen.');
 }
 function sSaved() {
   $('sSaved').hidden = !SUCHEN.length;
@@ -551,7 +584,7 @@ $('sPers').onclick = e => { const b = e.target.closest('button'); if (!b) return
 $('sTerms').onclick = e => { const b = e.target.closest('.term'); if (!b) return; const t = b.dataset.t; S.aus.has(t) ? S.aus.delete(t) : S.aus.add(t); suche() };
 $('sAdd').onsubmit = e => { e.preventDefault(); const t = $('sNew').value.trim(); if (t && !S.terms.includes(t)) S.terms.unshift(t); $('sNew').value = ''; suche() };
 $('sReg').onclick = e => { const b = e.target.closest('button'); if (!b) return; sRegion(b.dataset.v); suche() };
-$('sLand').onchange = sLand; $('sBA').onchange = () => { $('sBA').dataset.touched = 1 };
+$('sLand').onchange = sLand; $('sBA').onchange = () => { $('sBA').dataset.touched = 1 }; $('sIN').onchange = () => { $('sIN').dataset.touched = 1 };
 $('sOrt').oninput = () => { S.reg = REG.some(x => x[0] === $('sOrt').value) ? $('sOrt').value : ''; };
 $('sGo').onclick = sStart;
 $('sSave').onclick = () => { const f = $('sName'); if (f.hidden) { f.hidden = false; f.value = ($('sOrt').value || '') + ' ' + S.pers.join('+'); f.focus(); f.select(); $('sSave').textContent = 'Speichern'; return }
