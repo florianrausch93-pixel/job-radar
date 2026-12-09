@@ -459,3 +459,12 @@ html[data-farbe="matrix"] body::after{content:"";position:fixed;inset:0;z-index:
 
 .shist{margin-top:28px}.shist>summary{cursor:pointer;list-style:none}.shist>summary::-webkit-details-marker{display:none}.shist>summary h3{display:inline-block;margin:0 0 12px}.shist>summary h3::before{content:"▸ ";color:var(--mute)}.shist[open]>summary h3::before{content:"▾ "}
 .runhead{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:18px 0 6px}
+.trichter .trs{display:grid;gap:6px;margin:6px 0 10px}
+.tr{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;align-items:center;gap:12px;font-size:14px}
+.tbar{display:flex;justify-content:center;height:34px}
+.tbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc));transform-origin:center;animation:grow .9s var(--ease) both;position:absolute}
+.tbar{position:relative;align-items:center}
+.tbar b{position:relative;font-family:var(--mono);font-weight:500;font-size:14px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.tq{color:var(--mute);font-size:12px;font-family:var(--mono);text-align:right}
+.tl{color:var(--ink)}
+@media (max-width:600px){.tr{grid-template-columns:1fr 44px}.tl{grid-column:1/-1}}

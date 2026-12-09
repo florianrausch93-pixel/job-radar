@@ -465,6 +465,18 @@ function bars(rows) {
   const max = Math.max(1, ...rows.map(r => r[1] + r[2]));
   return rows.map(([n, a, b], i) => `<div class="row"><span title="${esc(n)}">${esc(n)}</span><span class="t"><i style="width:${a / max * 100}%;animation-delay:${i * 60}ms"></i><i style="width:${b / max * 100}%;animation-delay:${i * 60 + 80}ms"></i></span><span class="v">${a + b}</span></div>`).join('');
 }
+function trichter() {
+  const A = JOBS, bw = ['beworben', 'Gespräch', 'Angebot', 'Absage'];
+  const st = [['Im Radar', A.length], ['Im Rennen (Score > 10)', A.filter(aktiv).length], ['Passend (ab 60)', A.filter(j => j.score >= 60).length],
+    ['Gemerkt oder weiter', A.filter(j => pv(j).merken || ab(j, ['gemerkt', ...bw])).length], ['Beworben', A.filter(j => ab(j, bw)).length],
+    ['Gespräch', A.filter(j => ab(j, ['Gespräch', 'Angebot'])).length], ['Angebot', A.filter(j => ab(j, ['Angebot'])).length]];
+  const max = Math.max(1, st[0][1]), w = n => Math.max(n ? 6 : 0, n / max * 100);
+  const rows = st.map(([t, n], i) => { const q = i && st[i - 1][1] ? Math.round(n / st[i - 1][1] * 100) : null;
+    return `<div class="tr"><span class="tl">${t}</span><div class="tbar"><i style="width:${w(n)}%;animation-delay:${i * 70}ms"></i><b>${n}</b></div><span class="tq">${q === null ? '' : q + ' %'}</span></div>` }).join('');
+  const gut = st[2][1], kein = !token();
+  return `<div class="card full trichter"><h3>Vom Fund zur Chance <span class="lbl">${st[0][1]} Stellen im Radar · ${gut} passend${st[4][1] ? ' · ' + st[4][1] + ' beworben' : ''}</span></h3><div class="trs">${rows}</div>
+    <p class="hint">Prozent = Anteil der vorigen Stufe. ${kein ? 'Die unteren Stufen (gemerkt, beworben, Gespräch) siehst du nur mit deinem Schlüssel-Link.' : 'Nur ein kleiner Teil der Stellen passt wirklich, genau dafür bewertet das Tool.'}</p></div>`;
+}
 function heatmap(list) {
   const end = ddate(dstr(new Date())), wd = (end.getDay() + 6) % 7, start = new Date(end); start.setDate(end.getDate() - wd - 7 * 15);
   const by = {}; list.forEach(j => { const o = by[j.erfasst] ??= [0, 0]; o[0]++; if (j.score >= 60) o[1]++ });
@@ -488,7 +500,7 @@ function dashboard() {
     ['Quellen', bars(count(L2, j => j.quelle || 'unbekannt'))],
     ['Score-Verteilung', bars(count(L2, j => bins[Math.min(4, Math.floor(j.score / 20))], bins))]
   ];
-  $('dash').innerHTML = heatmap(L2) + cards.map(([t, h]) => `<div class="card"><h3>${t}</h3>${h}<div class="legend"><i></i>ab 60<i class="g"></i>unter 60</div></div>`).join('');
+  $('dash').innerHTML = trichter() + cards.map(([t, h]) => `<div class="card"><h3>${t}</h3>${h}<div class="legend"><i></i>ab 60<i class="g"></i>unter 60</div></div>`).join('');
   lernRender();
 }
 
