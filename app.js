@@ -338,18 +338,19 @@ function briefing() {
   const L = top[0];
   $('lead-job').innerHTML = L ? `<button class="lead-job" data-open="${esc(L.key)}">${ring(L.score)}<div><span class="lbl"><span class="led acc"></span>Stärkstes Signal · ${L.erfasst === latest() ? 'heute neu' : 'erfasst ' + esc(fmtShort(L.erfasst))}</span><h3>${esc(L.titel)}</h3><div class="meta">${esc(L.firma)} · ${esc(L.stadt)} · ${esc(L.quelle)}</div>${L.warum ? `<p class="why">${esc(L.warum.length > 220 ? L.warum.slice(0, 218) + '…' : L.warum)}</p>` : ''}${chips(L)}</div><span class="go">Öffnen <kbd>Enter</kbd></span></button>` : '';
   $('top').innerHTML = top.length > 1 ? top.slice(1).map(card).join('') : top.length ? '' : '<div class="empty">Kein Signal mit diesen Filtern. Score-Grenze senken oder Persona wechseln.</div>';
-  const tk = new Set(top.map(j => j.key)), byDay = {};
-  JOBS.filter(j => match(j) && !tk.has(j.key)).forEach(j => (byDay[j.erfasst] ??= []).push(j));
-  vJobs().filter(match).forEach(j => (byDay[j.erfasst] ??= []).push(j));
+  const tk = new Set(top.map(j => j.key)), grp = {};
+  JOBS.filter(j => match(j) && !tk.has(j.key)).forEach(j => (grp['T|' + j.erfasst + '|07:00'] ??= []).push(j));
+  vJobs().filter(match).forEach(j => (grp['S|' + j.erfasst + '|' + String(j.vZeit).slice(11, 16) + '|' + j.verlauf] ??= []).push(j));
   const open = new Set([...document.querySelectorAll('.day[open]')].map(d => d.dataset.d));
-  $('days').innerHTML = Object.keys(byDay).sort().reverse().map(d => {
-    const all = byDay[d].sort((a, b) => b.score - a.score), keep = all.filter(aktiv), drop = all.filter(j => !aktiv(j)), g = keep.filter(j => j.score >= 60).length, n = all.length || 1;
-    const runs = [...new Set(keep.filter(j => j.verlauf).map(j => j.vZeit + '|' + j.verlauf))].sort().reverse(), nSu = new Set(all.filter(j => j.verlauf).map(j => j.vZeit + '|' + j.verlauf)).size;
-    const pc = PORDER.map(k => { const l = keep.filter(j => j.persona === k && !j.verlauf); return l.length ? `<div class="cl"><h4>${pg(k)}${esc(k === 'keine' ? 'Ohne Persona' : k + ' · ' + PN[k])} · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` : '' }).join('');
-    const cl = runs.map(r => { const [z, n] = r.split('|'), l = keep.filter(j => j.vZeit === z && j.verlauf === n); return `<div class="cl vcl"><h4><span class="vic" aria-hidden="true">⌕</span>Eigene Suche · ${esc(n)} · ${esc(z.slice(11, 16))} Uhr · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` }).join('')
-      + (pc ? `<div class="runhead mono">Tageslauf · ${keep.filter(j => !j.verlauf).length} im Rennen</div>` + pc : '');
-    return `<details class="day" data-d="${d}"${open.has(d) ? ' open' : ''}><summary><h3>${esc(fmtDay(d))}</h3><span class="dsum"><span class="dbar"><i style="width:${g / n * 100}%;background:var(--acc)"></i><i style="width:${(keep.length - g) / n * 100}%;background:#6b6862"></i></span><span class="mono">${g} passend · ${keep.length - g} im Rennen · ${drop.length} aussortiert${nSu ? ' · ' + nSu + (nSu > 1 ? ' eigene Suchen' : ' eigene Suche') : ''}</span></span></summary><div class="daybody">
-      ${cl || '<div class="empty">An diesem Tag nichts im Rennen.</div>'}
+  const kd = d => ddate(d).toLocaleDateString('de-DE', { day: '2-digit', month: 'long' }), ort = n => String(n).split(/\s*[(,·]/)[0].trim() || 'Eigene Suche';
+  $('days').innerHTML = Object.keys(grp).sort((x, y) => { const f = k => k.split('|').slice(1, 3).join(' '); return f(y).localeCompare(f(x)) }).map(k => {
+    const [typ, d, zeit, name] = k.split('|'), all = grp[k].sort((a, b) => b.score - a.score), keep = all.filter(aktiv), drop = all.filter(j => !aktiv(j)), g = keep.filter(j => j.score >= 60).length, n = all.length || 1;
+    const titel = typ === 'T' ? 'Tages-Radar, ' + kd(d) : ort(name) + ' Radar, ' + kd(d) + ' · ' + zeit + ' Uhr';
+    const body = typ === 'T'
+      ? PORDER.map(q => { const l = keep.filter(j => j.persona === q); return l.length ? `<div class="cl"><h4>${pg(q)}${esc(q === 'keine' ? 'Ohne Persona' : q + ' · ' + PN[q])} · ${l.length}</h4><div class="list">${l.map(card).join('')}</div></div>` : '' }).join('')
+      : (keep.length ? `<div class="cl vcl"><h4><span class="vic" aria-hidden="true">⌕</span>${esc(name)} · ${keep.length}</h4><div class="list">${keep.map(card).join('')}</div></div>` : '');
+    return `<details class="day${typ === 'S' ? ' dayS' : ''}" data-d="${esc(k)}"${open.has(k) ? ' open' : ''}><summary><h3>${esc(titel)}</h3><span class="dsum"><span class="dbar"><i style="width:${g / n * 100}%;background:var(--acc)"></i><i style="width:${(keep.length - g) / n * 100}%;background:#6b6862"></i></span><span class="mono">${g} passend · ${keep.length - g} im Rennen · ${drop.length} aussortiert</span></span></summary><div class="daybody">
+      ${body || '<div class="empty">Nichts im Rennen.</div>'}
       ${drop.length ? `<details class="drop"><summary>Aussortiert (${drop.length})</summary><div class="list">${drop.map(card).join('')}</div></details>` : ''}</div></details>`;
   }).join('') || '<div class="empty">Keine weiteren Stellen.</div>';
 }
