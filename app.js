@@ -554,8 +554,8 @@ const vJobs = () => VERLAUF.filter(s => s && s.key && !BYKEY[s.key] && s.vZeit).
 function sHist() {
   const g = {};
   VERLAUF.forEach(s => { const k = s.vZeit + '|' + s.vSuche; (g[k] ??= []).push(s) });
-  const ks = Object.keys(g).sort().reverse().slice(0, 12);
-  $('sHist').hidden = !ks.length;
+  const ks = Object.keys(g).sort().reverse().slice(0, 60);
+  $('sHist').hidden = !ks.length; $('sHistN').textContent = ks.length ? '· ' + ks.length : '';
   $('sHistList').innerHTML = ks.map(k => { const [z, n] = k.split('|'), l = g[k], gut = l.filter(s => (s.score || 0) >= 60).length;
     return `<button class="sh" data-k="${esc(k)}"><span class="mono">${esc(fmtShort(z.slice(0, 10)).slice(0, 6) + ' ' + z.slice(11, 16))}</span><b>${esc(n)}</b><span class="mono">${l.length} bewertet · ${gut} ab 60</span></button>` }).join('');
   $('sHistList').onclick = e => { const b = e.target.closest('.sh'); if (!b) return; const [z, n] = b.dataset.k.split('|');

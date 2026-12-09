@@ -456,3 +456,5 @@ html[data-farbe="matrix"] body::after{content:"";position:fixed;inset:0;z-index:
 .kicker .led{background:var(--acc);box-shadow:0 0 0 0 rgba(var(--a),.5),0 0 8px rgba(var(--a),.5)}
 .kicker .led.off{background:var(--dim);box-shadow:none}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(var(--a),.5),0 0 8px rgba(var(--a),.5)}100%{box-shadow:0 0 0 9px rgba(var(--a),0),0 0 8px rgba(var(--a),.5)}}
+
+.shist{margin-top:28px}.shist>summary{cursor:pointer;list-style:none}.shist>summary::-webkit-details-marker{display:none}.shist>summary h3{display:inline-block;margin:0 0 12px}.shist>summary h3::before{content:"▸ ";color:var(--mute)}.shist[open]>summary h3::before{content:"▾ "}

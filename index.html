@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
@@ -91,8 +91,6 @@
     <div class="sform" id="sform">
       <div class="sblock" id="sSaved" hidden><h3>Gespeicherte Suchen</h3><div class="saved" id="sSavedList"></div>
         <p class="hint">Klick lädt die Suche. „täglich“ heißt: läuft jeden Morgen gegen 8 Uhr mit, gute neue Treffer (ab 60) landen automatisch im Radar.</p></div>
-      <div class="sblock" id="sHist" hidden><h3>Letzte Suchen</h3><div class="hist" id="sHistList"></div>
-        <p class="hint">Klick zeigt die Treffer dieser Suche noch einmal, ohne neu zu suchen.</p></div>
       <div class="sblock"><h3>1 · Personas laden</h3><div class="seg" id="sPers"></div>
         <div class="terms" id="sTerms"></div>
         <form class="addterm" id="sAdd"><input id="sNew" placeholder="Eigenen Begriff ergänzen, z. B. Head of People" maxlength="60"><button class="btn">Hinzufügen</button></form>
@@ -110,6 +108,8 @@
       <div class="sgo"><button class="btn prim big" id="sGo">Suche starten</button><input id="sName" class="sname" hidden maxlength="60" placeholder="Name der Suche"><button class="btn" id="sSave">Suche speichern</button><span class="hint" id="sState"></span></div>
     </div>
     <div id="sOut"></div>
+    <details class="sblock shist" id="sHist" hidden><summary><h3>Zurückliegende Suchen <span id="sHistN"></span></h3></summary><div class="hist" id="sHistList"></div>
+      <p class="hint">Klick zeigt die Treffer dieser Suche noch einmal, ohne neu zu suchen. Gespeichert werden bewertete Treffer seit dem 07.12., die nicht ohnehin schon im Radar sind.</p></details>
   </section>
 </main>
 
@@ -137,6 +137,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
 <script src="staedte.js?v=7"></script>
 <script src="eu.js?v=1"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
