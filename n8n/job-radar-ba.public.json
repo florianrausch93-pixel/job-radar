@@ -1,0 +1,846 @@
+{
+  "name": "Job-Radar: Arbeitsagentur + Indeed + LinkedIn → Bewertung → Sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "89b0131b-58f0-428a-9da8-684637bc1a5b",
+      "name": "Täglich 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zentrale Stellschrauben des Job-Radars. Alles, was Flo anpassen will, steht hier.\nconst profil = 'PLATZHALTER: Kurzprofil des Kandidaten (privat, nicht im Repo)';\n\nreturn [{ json: {\n  modell: 'gpt-4.1-mini',\n  tageZurueck: $now.weekday === 1 ? 3 : 2, // montags 3 Tage (Wochenende), sonst 2\n  maxBewertungen: 80,\n  // Personas = Suchlinsen. aktiv: false schaltet eine Persona ab. Begriffe nach Messung vom 04.12. (siehe suchbegriffe-analyse.md)\n  personas: {\n    P1: { name: 'HR Strategy / AI Implementation', aktiv: true, begriffe: [\n      'KI Transformation', 'Transformation Manager', 'AI Transformation', 'Organisationsentwicklung', 'AI Governance', 'KI Manager',\n      'KI Berater', 'HR Innovation', 'People & Culture', 'Change Manager', 'HR Transformation', 'HR Digital'\n    ] },\n    P2: { name: 'Pharma Marketing / Commercial', aktiv: true, begriffe: [\n      'Market Access', 'Customer Engagement', 'Commercial Excellence', 'Sales Excellence', 'Omnichannel Manager'\n    ] },\n    P3: { name: 'Business Excellence / Ops / Strategy / Chief of Staff', aktiv: true, begriffe: [\n      'Strategy Manager', 'Projektmanager', 'Transformation Lead', 'Business Excellence', 'Process Excellence', 'Corporate Strategy',\n      'Strategic Projects', 'Projektleiter Transformation', 'Chief of Staff', 'Referent Vorstand', 'Inhouse Consulting'\n    ] }\n  },\n  // Indeed (über Apify, seit 06.12.): pro Persona eine Titel-Suche je Ort. Ausschalten: Knoten „Indeed via Apify“ deaktivieren.\n  indeed: { tage: '3', maxProSuche: 100, begriffe: {\n    P1: ['KI Transformation', 'AI Transformation', 'Transformation Manager', 'Organisationsentwicklung', 'AI Governance', 'KI Manager', 'KI Berater', 'AI Adoption', 'AI Enablement', 'HR Innovation', 'People & Culture', 'Change Manager', 'HR Transformation', 'HR Digital'],\n    P2: ['Market Access', 'Customer Engagement', 'Commercial Excellence', 'Sales Excellence', 'Omnichannel', 'Customer Excellence', 'Marketing Excellence', 'Launch Excellence', 'Brand Manager'],\n    P3: ['Strategy Manager', 'Transformation Lead', 'Business Excellence', 'Process Excellence', 'Corporate Strategy', 'Strategic Projects', 'Chief of Staff', 'Referent Vorstand', 'Inhouse Consulting', 'Business Operations', 'PMO']\n  } },\n  orte: [\n    { wo: 'Frankfurt am Main', umkreis: 30 },\n    { wo: 'Darmstadt', umkreis: 25 },\n    { wo: 'Mainz', umkreis: 25 },\n    { wo: 'Berlin', umkreis: 20 }\n  ],\n  ausschlussTitel: 'praktik|werkstudent|trainee|junior|azubi|auszubild|ausbildung|duales studium|dualer student|minijob|aushilfe|volontär|payroll|lohnbuchhalt|entgeltabrechn|gehaltsabrechn|compensation|benefits|recruiter|sachbearbeit|medical science liaison|\\\\bmsl\\\\b|verkäufer|kassierer|fahrer|pflege',\n  // Fachfremde Disziplinen im Titel (seit 06.12., gemessen: halbiert das Rauschen, keine passende Stelle verloren)\n  ausschlussFachfremd: 'bauingenieur|bauprojekt|hochbau|tiefbau|bauleit|baumanag|glasfaser|abscheider|broadcast|medientechnik|instandhaltung|maintenance|software|developer|entwickler|engineer|architekt|architect|cyber|it-security|it security|informationssicherheit|arbeitssicherheit|it-projekt|it projekt|it-infrastruktur|\\\\bsap\\\\b|\\\\berp\\\\b|netzwerk|elektro|jurist|lawyer|rechtsanwalt|vergaberecht|steuer|\\\\btax\\\\b|buchhalt|accounting|portfolio manager|scientific writer|praxismanag|angebotsprojekt|kalkulat|site management|crew|service delivery|(?<!key )account manager|sales executive|supply chain|einkauf|content specialist|test manager|asset manag|bauen|bauüber|baulog|brückenbau|ingenieurbau|laborbau|wegebau|leitungsbau|anlagenbau|messebau|maschinenbau|\\\\btga\\\\b|\\\\bshk\\\\b|hkls|versorgungstechnik|gebäudetechnik|sicherheitstechnik|elektroanlagen|sanierung|rückbau|oberleitung|bahnplanung|verkehrsinfra|verkehrstechnik|tragwerk|brandschutz|statik|facility|data center|firmware|database|\\\\bjava\\\\b|it-pmo|it pmo|it-koordinat|it koordinat|data scientist|data science|applied scientist|machine learning engineer|ml engineer|clinical|lab services|\\\\blabor|logistik|freight|spedition|disponent|call center|counsel|sales representative|sales development|account executive|property manager|immobilien|stylist|\\\\bseo\\\\b|paid search|category manager|redakteur|ergotherapeut|assistenz|ingenieur|techniker|breitband|it service|it operations|it-leiter|technical project|testmanager|incident|controller|controlling',\n  beratungsfirmen: ['mckinsey', 'boston consulting', 'bcg', 'bain', 'roland berger', 'oliver wyman', 'simon kucher', 'porsche consulting', 'horvath', 'horváth', 'kearney', 'capco', 'bearingpoint', 'pwc', 'pricewaterhousecoopers', 'deloitte', 'ernst young', 'ey', 'kpmg', 'accenture', 'capgemini', 'sopra steria', 'adesso', 'bridgingit', 'msg', 'infosys', 'valantic', 'mhp', 'kobaltblau'],\n  profil\n} }];\n"
+      },
+      "id": "6f75c6cb-e935-41a3-b3b9-81442366925c",
+      "name": "Profil & Kriterien",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEINE_GOOGLE_SHEET_ID",
+          "cachedResultName": "Job-Radar"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Stellen"
+        },
+        "options": {}
+      },
+      "id": "a4ac02bc-a199-4105-8c29-114bea62a873",
+      "name": "Bestand lesen",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        304
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account 164"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Suchraster: aktive Personas × Begriffe × Orte (doppelte Begriffe nur einmal)\nconst c = $('Profil & Kriterien').first().json;\nconst out = [];\nconst gesehen = new Set();\nfor (const [kuerzel, p] of Object.entries(c.personas)) {\n  if (!p.aktiv) continue;\n  for (const was of p.begriffe) {\n    if (gesehen.has(was)) continue;\n    gesehen.add(was);\n    for (const o of c.orte) out.push({ json: { was, persona: kuerzel, wo: o.wo, umkreis: o.umkreis, tage: c.tageZurueck } });\n  }\n}\nreturn out;\n"
+      },
+      "id": "9433ca6a-f514-4281-93c2-0d483f790271",
+      "name": "Suchraster bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        304
+      ],
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "url": "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "was",
+              "value": "={{ $json.was }}"
+            },
+            {
+              "name": "wo",
+              "value": "={{ $json.wo }}"
+            },
+            {
+              "name": "umkreis",
+              "value": "={{ $json.umkreis }}"
+            },
+            {
+              "name": "veroeffentlichtseit",
+              "value": "={{ $json.tage }}"
+            },
+            {
+              "name": "angebotsart",
+              "value": "1"
+            },
+            {
+              "name": "arbeitszeit",
+              "value": "vz"
+            },
+            {
+              "name": "zeitarbeit",
+              "value": "false"
+            },
+            {
+              "name": "pav",
+              "value": "false"
+            },
+            {
+              "name": "size",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "jobboerse-jobsuche"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "8c96b623-545a-4888-b3d3-ce64246d16be",
+      "name": "Arbeitsagentur Suche",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Vorfilter: drei Quellen zusammenführen (Arbeitsagentur, Indeed, LinkedIn), harte Ausschlüsse, Duplikate (im Lauf und gegen das Sheet)\nconst c = $('Profil & Kriterien').first().json;\nconst bestand = $('Bestand lesen').all().map(i => i.json || {});\nconst seenKeys = new Set(bestand.map(r => String(r.Key || '')).filter(Boolean));\nconst seenRef = new Set(bestand.map(r => String(r.Referenz || '')).filter(Boolean));\n\nfunction norm(s) {\n  return String(s || '').toLowerCase()\n    .replace(/\\([^)]*(\\/|gender|divers)[^)]*\\)/g, ' ')\n    .replace(/\\b[mwdfx]\\s*\\/\\s*[mwdfx](\\s*\\/\\s*[mwdfx])?\\b/g, ' ')\n    .replace(/[^a-z0-9äöüß]+/g, ' ')\n    .replace(/\\s+/g, ' ').trim();\n}\nconst titelRaus = new RegExp(c.ausschlussTitel + (c.ausschlussFachfremd ? '|' + c.ausschlussFachfremd : ''), 'i');\nconst beratung = c.beratungsfirmen.map(norm);\nconst cutoff = $today.minus({ days: c.tageZurueck }).toISODate();\nconst laender = { 'deutschland': 1, 'österreich': 1, 'schweiz': 1, 'de': 1, 'at': 1, 'ch': 1 };\n\n// 1) Alle Stellen in ein gemeinsames Format bringen\nconst stellen = [];\nfor (const item of $('Arbeitsagentur Suche').all()) {\n  const liste = (item.json && (item.json.ergebnisliste || item.json.stellenangebote)) || [];\n  for (const s of liste) {\n    const lok = (s.stellenlokationen && s.stellenlokationen[0] && s.stellenlokationen[0].adresse) || s.arbeitsort || {};\n    const region = lok.region ? lok.region.charAt(0) + lok.region.slice(1).toLowerCase() : '';\n    stellen.push({\n      quelle: 'Arbeitsagentur',\n      refnr: s.referenznummer || s.refnr,\n      titel: s.stellenangebotsTitel || s.titel || s.hauptberuf || '',\n      firma: s.firma || s.arbeitgeber || '',\n      land: lok.land || '',\n      ort: [lok.plz, lok.ort].filter(Boolean).join(' ') + (region ? ' (' + region + ')' : ''),\n      datum: s.datumErsteVeroeffentlichung || (s.veroeffentlichungszeitraum && s.veroeffentlichungszeitraum.von) || '',\n      homeoffice: !!s.homeofficemoeglich,\n      verguetung: s.verguetungsangabe || ''\n    });\n  }\n}\nlet indeedRoh = 0;\nfor (const item of $('Indeed via Apify').all()) {\n  const j = item.json || {};\n  if (!j.id || !j.title) continue; // Fehler-/Leer-Items von Apify überspringen\n  indeedRoh++;\n  const lok = j.location || {};\n  stellen.push({\n    quelle: 'Indeed',\n    refnr: 'IND-' + j.id,\n    titel: (j.title && (j.title.text || j.title)) || '',\n    firma: String((j.company && (j.company.name || j.company)) || ''),\n    land: lok.country || 'DE',\n    ort: [lok.city || lok.formatted || '', lok.stateName ? '(' + lok.stateName + ')' : ''].filter(Boolean).join(' '),\n    datum: (j.dates && j.dates.posted) ? String(j.dates.posted).slice(0, 10) : '',\n    homeoffice: !!(j.workArrangement && j.workArrangement.isRemote),\n    verguetung: (j.salary && j.salary.text) || '',\n    link: (j.urls && j.urls.indeed) || '',\n    bewerbenUrl: (j.urls && j.urls.apply) || '',\n    beschreibung: String((j.description && j.description.text) || '').slice(0, 6000)\n  });\n}\nlet linkedinRoh = 0;\nfor (const item of $('LinkedIn via Apify').all()) {\n  const j = item.json || {};\n  if (!j.id || !j.title) continue;\n  linkedinRoh++;\n  const ort = String(j.location || '');\n  stellen.push({\n    quelle: 'LinkedIn',\n    refnr: 'LI-' + j.id,\n    titel: String(j.title),\n    firma: String(j.companyName || ''),\n    land: /germany|deutschland|austria|österreich|switzerland|schweiz/i.test(ort) || !/,/.test(ort) ? 'DE' : 'ausland',\n    ort: ort.replace(/, (Germany|Deutschland)$/i, ''),\n    datum: String(j.postedAt || '').slice(0, 10),\n    homeoffice: !!j.workRemoteAllowed,\n    verguetung: Array.isArray(j.salaryInfo) ? j.salaryInfo.join(' – ') : String(j.salaryInfo || ''),\n    link: 'https://www.linkedin.com/jobs/view/' + j.id,\n    bewerbenUrl: j.applyUrl || '',\n    beschreibung: String(j.descriptionText || '').slice(0, 6000)\n  });\n}\n\n// 2) Filtern und Duplikate entfernen (Arbeitsagentur zuerst, dann Indeed, dann LinkedIn; Dubletten derselben Stelle fallen raus)\nlet zuAlt = 0, ausland = 0, titelAus = 0, beratungAus = 0, dupLauf = 0, bekannt = 0;\nconst seenRun = new Set();\nconst out = [];\nfor (const s of stellen) {\n  const key = norm(s.firma) + '|' + norm(s.titel);\n  if (s.datum && s.datum < cutoff) { zuAlt++; continue; }\n  if (s.land && !laender[String(s.land).toLowerCase()]) { ausland++; continue; }\n  if (titelRaus.test(s.titel)) { titelAus++; continue; }\n  const f = ' ' + norm(s.firma) + ' ';\n  if (beratung.some(b => f.includes(' ' + b + ' '))) { beratungAus++; continue; }\n  if (seenRun.has(s.refnr) || seenRun.has(key)) { dupLauf++; continue; }\n  seenRun.add(s.refnr); seenRun.add(key);\n  if (seenRef.has(s.refnr) || seenKeys.has(key)) { bekannt++; continue; }\n  const job = Object.assign({}, s, { key });\n  delete job.land;\n  out.push({ json: job });\n}\nconst stats = { roh: stellen.length, indeedRoh, linkedinRoh, zuAlt, ausland, titelAus, beratungAus, dupLauf, bekannt, kandidaten: out.length,\n  indeedKandidaten: out.filter(o => o.json.quelle === 'Indeed').length, linkedinKandidaten: out.filter(o => o.json.quelle === 'LinkedIn').length };\nreturn out.map(o => { o.json._stats = stats; return o; });\n"
+      },
+      "id": "6fb5b69e-7694-4c6b-9f8e-52c0c570ec6d",
+      "name": "Vorfilter & Dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Profil & Kriterien').first().json;\nconst alle = $input.all().map(i => i.json);\nconst system = [\n  'Du sortierst Stellenanzeigen für einen Kandidaten vor (nur anhand Titel, Firma, Ort). Ziel: wenig Rauschen, aber KEINE passende Stelle verlieren.',\n  'IMMER BEHALTEN: Titel mit KI/AI-Bezug im Business-Kontext (z. B. KI-Berater, AI Innovation Consultant, AI Governance, KI-Prozesse, AI Responsibility), sofern es keine reine Entwickler-/Engineering-/Data-Science-Stelle ist. Ebenso Strategie, Transformation, Change, Organisationsentwicklung/-design, HR-/People-Strategie, Business/Process/Operational Excellence, Business Integration/Operations, PMO und Programm-Management (nicht reine IT-PMO/IT-Projekte), Chief of Staff, Referent Vorstand/GF, Inhouse Consulting, Commercial/Customer/Sales Excellence, Market Access (auch kombiniert mit Business Development im Health-/Pharma-Umfeld), Marketing, Omnichannel.',\n  'Ein allgemeiner Projektmanager-/Projektleiter-Titel ohne solchen Bezug, aber mit Fachgebiet (Bau, Technik, Energie, Infrastruktur, Facility, Verteidigung, Medizin, Forschung, Medien, Logistik, Vertrieb, Qualitätsmanagement) verwerfen.',\n  'Verwirf außerdem: reine IT-Stellen (IT-Projektmanagement, IT-PMO, IT-Koordination, IT-Service, Entwicklung, Data Science, IT-Architektur), Kommunikations-/PR-/Public-Affairs-Berater bei Agenturen, Produktmanagement/Head of Product für Software, Service-/Delivery-Management, operative HR-Koordination/Sachbearbeitung, Juristen, Steuer, Finanzen/Controlling, Wissenschaft/Medizin, Vertrieb mit eigener Quote, Einkauf, Assistenz, reine Recruiting-/Payroll-Stellen, Junior/Ausbildung.',\n  'Im Zweifel behalten, wenn Strategie-, Transformations-, Programm- oder KI-Bezug im Titel steht, sonst verwerfen.',\n  '',\n  c.profil,\n  '',\n  'Antworte mit den IDs der Stellen, die behalten werden.'\n].join('\\n');\nconst paketGroesse = 120;\nconst out = [];\nfor (let i = 0; i < alle.length; i += paketGroesse) {\n  const paket = alle.slice(i, i + paketGroesse);\n  const liste = paket.map(j => j.refnr + ' | ' + j.titel + ' | ' + j.firma + ' | ' + j.ort).join('\\n');\n  out.push({ json: { body: {\n    model: c.modell,\n    temperature: 0,\n    response_format: { type: 'json_schema', json_schema: { name: 'grobsieb', strict: true, schema: {\n      type: 'object', additionalProperties: false, required: ['behalten'],\n      properties: { behalten: { type: 'array', items: { type: 'string' } } }\n    } } },\n    messages: [ { role: 'system', content: system }, { role: 'user', content: 'ID | Titel | Firma | Ort\\n' + liste } ]\n  } } });\n}\nreturn out;\n"
+      },
+      "id": "86a632f2-6194-49ff-a393-0b7e4180164a",
+      "name": "Grobsieb Pakete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "64ee98ae-8c7e-4110-8503-79ceda7ad1ce",
+      "name": "KI Grobsieb",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1936,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account 107"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Profil & Kriterien').first().json;\nconst behalten = new Set();\nlet fehler = 0;\nfor (const item of $input.all()) {\n  try {\n    const content = item.json.choices[0].message.content;\n    for (const id of JSON.parse(content).behalten) behalten.add(String(id).trim());\n  } catch (e) { fehler++; }\n}\nconst kandidaten = $('Vorfilter & Dedupe').all().map(i => i.json);\n// Sicherheitsnetz: Titel mit Kern-Stichworten kommen immer durch, auch wenn die KI sie verworfen hat\nconst immer = /transformation|strateg|programm|program|projektleit|projektmanag|project manag|pmo|change|\\bki\\b|\\bai\\b|künstliche|excellence|operations|chief of staff|referent|people|\\bhr\\b|personalentw|organisationsentw|marketing|market access|commercial|enablement/i;\nlet auswahl = kandidaten.filter(k => behalten.has(k.refnr) || immer.test(k.titel));\nconst nachSieb = auswahl.length;\nauswahl = auswahl.slice(0, c.maxBewertungen);\nreturn auswahl.map(k => ({ json: Object.assign({}, k, {\n  refnrB64: Buffer.from(k.refnr, 'utf8').toString('base64'),\n  _sieb: { nachSieb, gekappt: nachSieb - auswahl.length, fehler }\n}) }));\n"
+      },
+      "id": "50c4fa50-5874-4405-8886-d9e6778b62f3",
+      "name": "Grobsieb auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/{{ $json.refnrB64 }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "jobboerse-jobsuche"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "28a6a653-6271-464a-9d3f-964d4df86696",
+      "name": "Arbeitsagentur Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2384,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pro Stelle: Detailtext holen (Arbeitsagentur: aus BA Details, Indeed: schon in der Suche enthalten) und die Bewertungs-Anfrage an das Modell bauen\nconst c = $('Profil & Kriterien').first().json;\nconst basis = $('Grobsieb auswerten').all().map(i => i.json);\nconst details = $input.all().map(i => i.json || {});\n\nfunction text(html) {\n  return String(html || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();\n}\n\nconst system = [\n  'Du bewertest eine Stellenanzeige für genau einen Kandidaten. Sei ehrlich und streng: lieber 5 starke als 30 mittelmäßige Treffer.',\n  'Erfinde nichts über den Kandidaten. Nutze nur das Profil unten.',\n  '',\n  c.profil,\n  '',\n  'BEWERTUNG (vergib Punkte je Dimension, die Summe rechnet ein Programm):',\n  '- rollen_match 0-40: Reine IT-Stellen (Softwareentwicklung, Data Science, IT-Betrieb, IT-Architektur) max. 10. KI-Adoption, Change und KI-Governance zählen NICHT als reine IT. Nähe zu den Proof Stories und Zielrollen. Transformations-/PMO-/KI-Adoption-Kern zählt mehr als die Branche. Stark operative Rollen ohne strategischen Anteil niedrig (Ausnahme Marketing).',\n  '- senioritaet 0-15: Manager/Senior Manager/Expert/Project Manager/Referent = 15. Director, Head of, Principal, VP = zu hoch: max. 3 und stretch = true. Klar zu junior = max. 5.',\n  '- ort 0-15: Rhein-Main 15, Remote Deutschland 12, Berlin 10, Zürich/sonst DACH 5.',\n  '- firma_branche 0-15: Pharma/Biotech/Health/Health-Tech 15; HR-Tech, KI, Impact, wachsende Start-ups 12; Konzerne/Mittelstand sonst 6-10.',\n  '- klarheit_frische 0-15: konkrete Anzeige mit klaren Aufgaben, frisch = hoch.',\n  '- abzug_fehlende_faehigkeiten 0-20: Abzug für fehlende fachliche Fähigkeiten oder Inhalte, die Pflicht sind (z. B. tiefes Arbeitsrecht, Pflicht-Tool, Data-Engineering). Bewerte so, als stünde in der Anzeige KEINE Jahreszahl und KEIN bestimmter früherer Arbeitgeber. 0 wenn keine.',\n  '- geforderte_jahre: Zahl der geforderten Berufsjahre laut Anzeige (\"5+ Jahre\" = 5, \"6-8 Jahre\" = 6, \"mehrjährig\" = 3). 0 wenn keine Zahl. Berufsjahre sind NIE ein Grund für ausschluss oder abzug_fehlende_faehigkeiten, das Programm rechnet sie selbst (Kandidat hat rund 4 Jahre). In luecken darfst du sie erwähnen.',\n  '',\n  'SONDERREGELN (setze die Flags, das Programm rechnet):',\n  '- kategorie \"beratung_arbeitgeber\": Arbeitgeber ist eine Unternehmensberatung (Strategie, Management, IT, Big Four) und die Stelle ist Beratung für Kunden.',\n  '  Ausnahme: Beratung im öffentlichen Auftrag (z. B. PD – Berater der öffentlichen Hand, mgm consulting partners, ÖPP-/Verwaltungsberatung für Bund, Länder, Kommunen) ist KEINE beratung_arbeitgeber, sondern \"normal\".',\n  '- kategorie \"key_account\": Key Account Management (Betreuung großer Kunden, auch mit Umsatzverantwortung).',\n  '- kategorie \"aussendienst_sales\": Außendienst, Pharmareferent, Gebietsleitung, direkter Vertrieb mit eigener Quote. NICHT: Sales Excellence/Effectiveness/Enablement, NICHT Key Account.',\n  '- kategorie \"msl\": Medical Science Liaison.',\n  '- hrbp_klassisch = true: klassischer HR Business Partner (Betreuung eines Mitarbeiterbereichs, Arbeitsrecht, Betriebsrat-Alltag, Personalmaßnahmen). false bei klar strategischer People-Strategy-/Transformations-HRBP-Rolle.',\n  '- inhouse_consulting = true: Inhouse-Consulting-Einheit eines normalen Unternehmens.',\n  '- fachfremde_disziplin: Nur ausfüllen, wenn die Stelle zwingend Erfahrung in einer Disziplin verlangt, die der Kandidat nie ausgeübt hat (z. B. IT-Projektleitung, Softwareentwicklung, Arbeitsrecht, klinische Forschung, Controlling). Sonst leerer Text. Strategie, Beratung, Strategieberatung, Projekt-/Programm-/Portfoliomanagement, Transformation, Change, HR, KI-Einführung, Marketing und Pharma sind für ihn NICHT fachfremd. Nennt die Anzeige Alternativen (z. B. Beratung oder Investment Banking), zählt die Alternative, die er hat.',\n  '- ausschluss = true nur bei: formaler Pflicht, die er nicht erfüllt (Approbation, Pflichtsprache außer DE/EN), Ort außerhalb DACH, reines Recruiting/Payroll/C&B, Praktikum/Werkstudent/Junior, oder wenn fachfremde_disziplin ausgefüllt ist. Jahreszahlen, hohe Seniorität und fehlende Top-Beratungs-Herkunft sind KEIN Ausschluss. Grund in ausschluss_grund.',\n  '- Ebenfalls KEIN Ausschluss (Flo 07.12.), nur luecken + abzug_fehlende_faehigkeiten: Abschluss-Anforderungen wie Master/Bachelor in BWL, Economics, Wirtschaft oder MBA (er hat M.Sc. Pharmaceutical Sciences, Business-Kurse und mehrere Jahre Business-Erfahrung; Abzug höchstens 5) sowie fehlende Erfahrung in angrenzenden Feldern wie B2B-/Produktmarketing, Brand, Kommunikation, Sales Operations/Excellence, Business Development (Abzug höchstens 10). Das ist kein formaler Ausschluss und nicht fachfremd.',\n  '- Sprache (Flo 07.12.): Ist eine andere Sprache als Deutsch/Englisch zwingend gefordert (muss, fließend, verhandlungssicher), ist das ein Ausschluss (formal). Ist sie nur wünschenswert (nice to have, von Vorteil, ein Plus), KEIN Ausschluss, sondern abzug_fehlende_faehigkeiten 10 und Hinweis in luecken.',\n  '- ausschluss_typ: \"keiner\" wenn ausschluss = false, sonst der Hauptgrund: formal, ort, rolle (Recruiting/Payroll/C&B), junior, fachfremd, sonstiges. Nur zu wenige Berufsjahre = \"erfahrungsjahre\".',\n  '- stretch = true bei Director, Head of, Principal, VP oder deutlich höherem Level.',\n  '- gehalt_niedrig = true nur wenn ein Gehalt genannt oder klar ableitbar ist (z. B. Tarifgruppe) und deutlich unter ~75k liegt.',\n  '',\n  'TEXTE (Deutsch, knapp):',\n  '- begruendung: 1-2 Sätze, warum es passt, mit einer konkreten Proof Story.',\n  '- luecken: die wichtigste ehrliche Lücke, bei Pflichtanforderungen mit \"Hard req:\" beginnen. Leer nur wenn keine.',\n  '- cv: welcher der 6 CVs am besten passt.'\n].join('\\n');\n\nconst schema = {\n  type: 'object', additionalProperties: false,\n  required: ['geforderte_jahre', 'fachfremde_disziplin', 'persona', 'rollen_match', 'senioritaet', 'ort', 'firma_branche', 'klarheit_frische', 'abzug_fehlende_faehigkeiten', 'kategorie', 'hrbp_klassisch', 'inhouse_consulting', 'ausschluss', 'ausschluss_grund', 'ausschluss_typ', 'stretch', 'gehalt_niedrig', 'begruendung', 'luecken', 'cv'],\n  properties: {\n    geforderte_jahre: { type: 'integer' }, fachfremde_disziplin: { type: 'string' },\n    persona: { type: 'string', enum: ['P1', 'P2', 'P3', 'keine'] },\n    rollen_match: { type: 'integer' }, senioritaet: { type: 'integer' }, ort: { type: 'integer' },\n    firma_branche: { type: 'integer' }, klarheit_frische: { type: 'integer' }, abzug_fehlende_faehigkeiten: { type: 'integer' },\n    kategorie: { type: 'string', enum: ['normal', 'beratung_arbeitgeber', 'aussendienst_sales', 'key_account', 'msl'] },\n    hrbp_klassisch: { type: 'boolean' }, inhouse_consulting: { type: 'boolean' },\n    ausschluss: { type: 'boolean' }, ausschluss_grund: { type: 'string' },\n    ausschluss_typ: { type: 'string', enum: ['keiner', 'erfahrungsjahre', 'fachfremd', 'formal', 'ort', 'rolle', 'junior', 'sonstiges'] },\n    stretch: { type: 'boolean' }, gehalt_niedrig: { type: 'boolean' },\n    begruendung: { type: 'string' }, luecken: { type: 'string' },\n    cv: { type: 'string', enum: ['CV_HR', 'CV_Project_Management', 'CV_Communications', 'CV_Product_Brand_Management', 'CV_Life_Science_Consulting', 'CV_Strategy_Operations'] }\n  }\n};\n\nreturn basis.map((job, i) => {\n  const d = details[i] || {};\n  const indeed = job.quelle === 'Indeed';\n  const ok = indeed ? !!job.beschreibung : (!d.error && (d.stellenangebotsBeschreibung || d.stellenbeschreibung || d.stellenangebotsTitel || d.titel));\n  const beschreibung = indeed ? text(job.beschreibung).slice(0, 6000) : text(d.stellenangebotsBeschreibung || d.stellenbeschreibung || '').slice(0, 6000);\n  const user = [\n    'Titel: ' + job.titel,\n    'Firma: ' + job.firma,\n    'Ort: ' + job.ort + (job.homeoffice ? ' (Homeoffice möglich)' : ''),\n    (job.verguetung ? 'Gehalt laut Anzeige: ' + job.verguetung : ''),\n    'Veröffentlicht: ' + job.datum + ' (heute: ' + $today.toISODate() + ')',\n    'Beschreibung: ' + (beschreibung || '(keine Beschreibung verfügbar, nur nach Titel bewerten und das in luecken erwähnen)')\n  ].filter(Boolean).join('\\n');\n  return { json: Object.assign({}, job, {\n    detailOk: !!ok,\n    beschreibung: undefined,\n    externeUrl: indeed ? (job.bewerbenUrl || '') : (d.externeUrl || d.allianzpartnerUrl || ''),\n    body: {\n      model: c.modell, temperature: 0,\n      response_format: { type: 'json_schema', json_schema: { name: 'bewertung', strict: true, schema } },\n      messages: [ { role: 'system', content: system }, { role: 'user', content: user } ]\n    }\n  }) };\n});\n"
+      },
+      "id": "78f6e628-87e4-43f6-80cb-3dbf614ab40c",
+      "name": "Bewertung vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2608,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 4,
+              "batchInterval": 600
+            }
+          },
+          "timeout": 90000
+        }
+      },
+      "id": "a8b0e7b6-d87d-4f1f-a805-10a477070ea7",
+      "name": "KI Bewertung",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2816,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account 107"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// KI urteilt, Code rechnet: Score aus den Dimensionen plus feste Regeln\nconst jobs = $('Bewertung vorbereiten').all().map(i => i.json);\nconst antworten = $input.all().map(i => i.json || {});\nconst clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));\nconst bonus = { P1: 5, P2: 2, P3: 0, keine: 0 };\nconst out = [];\nlet fehler = 0;\njobs.forEach((job, i) => {\n  let b;\n  try { b = JSON.parse(antworten[i].choices[0].message.content); } catch (e) { fehler++; return; }\n  const teile = {\n    rolle: clamp(b.rollen_match, 0, 40), sen: clamp(b.senioritaet, 0, 15), ort: clamp(b.ort, 0, 15),\n    firma: clamp(b.firma_branche, 0, 15), klar: clamp(b.klarheit_frische, 0, 15)\n  };\n  const hardReq = clamp(b.abzug_fehlende_faehigkeiten != null ? b.abzug_fehlende_faehigkeiten : b.hard_req_abzug, 0, 20);\n  let score = teile.rolle + teile.sen + teile.ort + teile.firma + teile.klar + (bonus[b.persona] || 0) - hardReq;\n  const regeln = [];\n  // Feste Regel: 'Business Partner' im Titel gilt als klassischer HRBP, außer der Titel sagt Strategie/Transformation\n  const hrbpTitel = /business partner|\\bhrbp\\b/i.test(job.titel) && !/strateg|transformation/i.test(job.titel);\n  if (b.hrbp_klassisch || hrbpTitel) { score = Math.min(score - 30, 69); regeln.push('klassischer HRBP −30, max. 69'); }\n  // Feste Regel (Flo, 06.12.): Director/Head of/Principal/VP ist meist zu hoch, nie über 69\n  if (/\\b(director|direktor|head of|principal|vice president|vp)\\b/i.test(job.titel)) { score = Math.min(score, 69); regeln.push('Level zu hoch, max. 69'); }\n  if (b.inhouse_consulting) { score -= 10; regeln.push('Inhouse Consulting −10'); }\n  // Deckel je Kategorie (Flo 07.12.): Beratung/MSL 20, Außendienst 50, Key Account 60\n  const DECKEL = { beratung_arbeitgeber: 20, msl: 20, aussendienst_sales: 50, key_account: 60 };\n  if (DECKEL[b.kategorie]) { score = Math.min(score, DECKEL[b.kategorie]); regeln.push('Deckel ' + DECKEL[b.kategorie] + ' (' + b.kategorie + ')'); }\n  // Feste Regel (Flo, 06.12.): Berufsjahre rechnet der Code, nicht die KI. Kandidat ~4 J.: bis 7 J. ok, 8-9 J. Abzug + Stretch, ab 10 J. Ausschluss\n  const jahre = clamp(b.geforderte_jahre, 0, 40);\n  let ausschluss = !!b.ausschluss, grund = b.ausschluss_grund || '';\n  let stretch = !!b.stretch;\n  // Der KI-Ausschluss zählt nur bei Gründen, die der Code nicht selbst prüfen kann (Test 07.12.: gpt-4.1-mini setzt sonst 'ort'/'fachfremd' auch bei Berlin oder Strategieberatung).\n  // Ort prüft der Vorfilter (nur DACH), Berufsjahre rechnet der Code, 'fachfremd' gilt nur bei wirklich fremder Disziplin.\n  const fremd = String(b.fachfremde_disziplin || '').trim();\n  const eigenesFeld = /strateg|berat|consult|projekt|project|program|portfolio|pmo|transform|change|\\bhr\\b|personal|people|\\bki\\b|\\bai\\b|marketing|pharma|life science|kommunikation|communication|brand|produkt|product|sales|vertrieb|business development|operations|excellence/i;\n  const wirklichFremd = /\\bit\\b|it-|software|entwickl|arbeitsrecht|jurist|klinisch|clinical|controlling|buchhalt|steuer|ingenieur|engineer/i;\n  const typ = b.ausschluss_typ || (ausschluss ? 'sonstiges' : 'keiner');\n  if (ausschluss) {\n    let gilt = ['formal', 'rolle', 'junior', 'sonstiges'].includes(typ);\n    if (typ === 'fachfremd') gilt = !!fremd && (wirklichFremd.test(fremd) || !eigenesFeld.test(fremd));\n    // Flo 07.12.: Abschluss-Anforderungen (BWL-Master, MBA …) sind kein Ausschluss, nur −5\n    if (gilt && /abschluss|studium|degree|master|mba|bachelor|diplom/i.test(grund) && !/approbation|sprache|language|praktik|werkstudent|junior|recruiting|payroll/i.test(grund)) { gilt = false; score -= 5; regeln.push('Abschluss-Anforderung kein Ausschluss (−5)'); }\n    else if (!gilt) regeln.push('KI-Ausschluss (' + typ + ') aufgehoben');\n    if (!gilt) ausschluss = false;\n  }\n  if (jahre >= 10) { ausschluss = true; grund = jahre + ' J. Erfahrung gefordert (ab 10 J. raus)'; }\n  else if (jahre >= 8) { score -= 10; stretch = true; regeln.push(jahre + ' J. gefordert −10'); }\n  if (ausschluss) { score = Math.min(score, 10); regeln.push('Ausschluss: ' + grund); }\n  score = clamp(Math.round(score), 1, 100);\n  const details = 'Rolle ' + teile.rolle + '/40 · Seniorität ' + teile.sen + '/15 · Ort ' + teile.ort + '/15 · Firma ' + teile.firma + '/15 · Klarheit ' + teile.klar + '/15'\n    + (bonus[b.persona] ? ' · ' + b.persona + ' +' + bonus[b.persona] : '')\n    + (hardReq ? ' · Hard req −' + hardReq : '')\n    + (regeln.length ? ' · ' + regeln.join(' · ') : '')\n    + (job.detailOk ? '' : ' · ohne Beschreibung bewertet');\n  out.push({ json: {\n    'Key': job.key,\n    'Erfasst': $now.toFormat('yyyy-MM-dd HH:mm'),\n    'Veröffentlicht': job.datum,\n    'Titel': job.titel,\n    'Firma': job.firma,\n    'Ort': job.ort,\n    'Link': job.link || ('https://www.arbeitsagentur.de/jobsuche/jobdetail/' + job.refnr),\n    'Quelle': job.quelle || 'Arbeitsagentur',\n    'Persona': b.persona,\n    'Score': score,\n    'Begründung': b.begruendung,\n    'Lücken': b.luecken,\n    'Gehalts-Flag': b.gehalt_niedrig ? '💶 Gehalt wirkt sehr niedrig' : '',\n    'Stretch': stretch ? 'Stretch' : '',\n    'CV': b.cv,\n    'Score-Details': details,\n    'Feedback': '',\n    'Status': 'neu',\n    'Notiz': '',\n    'Referenz': job.refnr,\n    _fehler: fehler\n  } });\n});\nout.sort((a, b) => b.json.Score - a.json.Score);\nreturn out;\n"
+      },
+      "id": "6448e9cc-6f23-405b-b937-5f178d172142",
+      "name": "Score berechnen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEINE_GOOGLE_SHEET_ID",
+          "cachedResultName": "Job-Radar"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Stellen"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "3d155192-16fb-47b6-a951-7091c6bacea0",
+      "name": "In Sheet schreiben",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3600,
+        448
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account 164"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const vf = $('Vorfilter & Dedupe').first().json._stats || {};\nconst sieb = ($('Grobsieb auswerten').first() || { json: {} }).json._sieb || {};\nconst bewertet = $('Score berechnen').all().map(i => i.json);\nconst fehler = (bewertet[0] && bewertet[0]._fehler) || 0;\nreturn [{ json: {\n  'Lauf': $now.toFormat('yyyy-MM-dd HH:mm'),\n  'Abgerufen': vf.roh,\n  'Nach Vorfilter': (vf.kandidaten || 0) + (vf.bekannt || 0),\n  'Bereits bekannt': vf.bekannt,\n  'Nach Grobsieb': sieb.nachSieb,\n  'Bewertet': bewertet.length,\n  'Davon ≥70': bewertet.filter(b => b.Score >= 70).length,\n  'Indeed': 'Indeed ' + (vf.indeedRoh || 0) + ' abgerufen, ' + (vf.indeedKandidaten || 0) + ' neu, ' + bewertet.filter(b => b.Quelle === 'Indeed').length + ' bewertet | LinkedIn ' + (vf.linkedinRoh || 0) + ' abgerufen, ' + (vf.linkedinKandidaten || 0) + ' neu, ' + bewertet.filter(b => b.Quelle === 'LinkedIn').length + ' bewertet',\n  'Fehler': 'Bewertung: ' + fehler + ', Grobsieb: ' + (sieb.fehler || 0) + ', gekappt: ' + (sieb.gekappt || 0)\n} }];\n"
+      },
+      "id": "46f05ce5-cccb-4018-b7b7-340c98ac746d",
+      "name": "Laufbericht",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3824,
+        448
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEINE_GOOGLE_SHEET_ID",
+          "cachedResultName": "Job-Radar"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Läufe"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "65309bc8-9b05-40d9-9e2f-8732fe30bdee",
+      "name": "Lauf protokollieren",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4032,
+        448
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account 164"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Indeed-Suchen bauen: je aktive Persona und Ort eine Titel-Suche (Begriffe mit ODER verknüpft)\nconst c = $('Profil & Kriterien').first().json;\nconst ind = c.indeed || {};\nconst out = [];\nfor (const [kuerzel, p] of Object.entries(c.personas)) {\n  if (!p.aktiv) continue;\n  const begriffe = (ind.begriffe && ind.begriffe[kuerzel]) || p.begriffe;\n  if (!begriffe || !begriffe.length) continue;\n  const keyword = 'title:(' + begriffe.map(b => '\"' + b + '\"').join(' or ') + ') -praktikum -werkstudent -junior -trainee';\n  for (const o of c.orte) {\n    out.push({ json: { persona: kuerzel, wo: o.wo, input: {\n      keyword, location: o.wo, country: 'DE', radius: String(o.umkreis), radiusUnit: 'km',\n      sort: 'date', fromDays: String(ind.tage || '3'), maxItems: ind.maxProSuche || 100, searchMode: 'basic'\n    } } });\n  }\n}\nreturn out;\n"
+      },
+      "id": "25d7d33b-e7dd-4eb3-9f6d-e6c0ae72664d",
+      "name": "Indeed Abfragen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        528
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "BIeK7ZcYUrdxDgOEQ"
+        },
+        "customBody": "={{ JSON.stringify($json.input) }}",
+        "timeout": 300,
+        "maxTotalChargeUsd": 0.2
+      },
+      "id": "c306c5d3-a1f4-43ce-8298-c4bf50923ea3",
+      "name": "Indeed via Apify",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        528
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "apifyApi": {
+          "name": "Apify Jobradar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergänzt die KI-Bewertung um den Firmentyp (für die Website-Ansicht und spätere Filter). Score bleibt unberührt.\nconst typen = ['Start-up', 'Scale-up', 'Mittelstand', 'Konzern', 'Öffentlicher Dienst', 'Beratung', 'unbekannt'];\nconst regel = '\\nFIRMENTYP (Feld firmentyp): Start-up = jung (< ~8 Jahre) und klein (< ~200 MA); Scale-up = schnell wachsend, ~200-2000 MA, oft VC-finanziert; Mittelstand = etabliert, meist < ~5000 MA, oft familien- oder eigentümergeführt; Konzern = großes Unternehmen oder Teil einer großen Gruppe (> ~5000 MA, DAX/MDAX, internationale Großfirma); Öffentlicher Dienst = Behörde, Körperschaft, öffentliches Unternehmen; Beratung = Beratungs- oder Dienstleistungsfirma, die für Kunden arbeitet. Nutze dein Wissen über die Firma und Hinweise in der Anzeige. unbekannt nur, wenn wirklich nichts erkennbar ist.';\nreturn $input.all().map(item => {\n  const j = item.json;\n  const body = JSON.parse(JSON.stringify(j.body));\n  const s = body.response_format.json_schema.schema;\n  s.properties.firmentyp = { type: 'string', enum: typen };\n  if (!s.required.includes('firmentyp')) s.required.push('firmentyp');\n  body.messages[0].content += regel;\n  return { json: Object.assign({}, j, { body }) };\n});\n"
+      },
+      "id": "0fa9995a-7b74-47c2-86c3-c75de2b21062",
+      "name": "Firmentyp anfragen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2816,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Firmentyp aus der KI-Antwort an die fertige Zeile hängen (Zuordnung über den Key)\nconst jobs = $('Bewertung vorbereiten').all().map(i => i.json);\nconst antworten = $('KI Bewertung').all().map(i => i.json || {});\nconst mitText = new Set($('LinkedIn-Text einsetzen').all().map(i => i.json).filter(j => j.detailOk).map(j => j.key));\nconst typ = {};\njobs.forEach((job, i) => {\n  try { typ[job.key] = JSON.parse(antworten[i].choices[0].message.content).firmentyp || 'unbekannt'; } catch (e) {}\n});\nreturn $input.all().map(item => {\n  const z = Object.assign({}, item.json, { 'Firmentyp': typ[item.json.Key] || 'unbekannt' });\n  if (mitText.has(z.Key)) z['Score-Details'] = String(z['Score-Details'] || '').replace(' · ohne Beschreibung bewertet', '');\n  return { json: z };\n});\n"
+      },
+      "id": "1742c34c-fce4-46a9-8e2d-484ec7dd2b82",
+      "name": "Firmentyp übernehmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// LinkedIn-Suchen bauen (seit 06.12.): je Suchbegriff und Ort eine Such-URL, nur frische Stellen.\n// Stellschrauben: Orte, Zeitfenster, Treffer pro Suche. Kosten: ca. 1 $ je 1000 Treffer, Deckel im Knoten „LinkedIn via Apify“.\n// 07.12. (Flo): Mainz mit Umkreis und Remote (ganz Deutschland, Filter f_WT=2) dazu, 35 Treffer pro Suche.\nconst c = $('Profil & Kriterien').first().json;\nconst L = {\n  stunden: $now.weekday === 1 ? 72 : 26,\n  maxProSuche: 35,\n  orte: [\n    { wo: 'Frankfurt am Main, Hessen, Deutschland', meilen: 25 },\n    { wo: 'Mainz, Rheinland-Pfalz, Deutschland', meilen: 15 },\n    { wo: 'Berlin, Deutschland', meilen: 15 },\n    { wo: 'Deutschland', remote: true }\n  ]\n};\nconst begriffe = [...new Set(Object.entries(c.personas).filter(([k, p]) => p.aktiv).flatMap(([k, p]) => (c.indeed && c.indeed.begriffe && c.indeed.begriffe[k]) || p.begriffe))];\nconst urls = [];\nfor (const b of begriffe) for (const o of L.orte) {\n  urls.push('https://www.linkedin.com/jobs/search/?keywords=' + encodeURIComponent('\"' + b + '\"') + '&location=' + encodeURIComponent(o.wo) + (o.remote ? '&f_WT=2' : '&distance=' + o.meilen) + '&f_TPR=r' + (L.stunden * 3600));\n}\nreturn [{ json: { anzahlSuchen: urls.length, input: { urls, limitPerSource: L.maxProSuche, scrapeCompany: false, autoConvertToAiSearch: false } } }];\n"
+      },
+      "id": "ec5096ef-f311-4dca-be2e-81da39adde7a",
+      "name": "LinkedIn Abfrage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        736
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hKByXkMQaC5Qt9UMN"
+        },
+        "customBody": "={{ JSON.stringify($json.input) }}",
+        "timeout": 900,
+        "maxTotalChargeUsd": 0.4
+      },
+      "id": "22e8f4e2-8919-4e70-9019-caeb651553c0",
+      "name": "LinkedIn via Apify",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        736
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "apifyApi": {
+          "name": "Apify Jobradar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// LinkedIn-Stellen bringen ihre Beschreibung schon mit (wie Indeed). Hier wird sie in die Bewertungs-Anfrage eingesetzt.\nconst basis = $('Grobsieb auswerten').all().map(i => i.json);\nconst byKey = {};\nbasis.forEach(b => { byKey[b.key] = b; });\nconst text = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\nreturn $input.all().map(item => {\n  const j = item.json;\n  if (j.quelle !== 'LinkedIn') return item;\n  const t = text((byKey[j.key] || {}).beschreibung).slice(0, 6000);\n  if (!t) return item;\n  const body = JSON.parse(JSON.stringify(j.body));\n  body.messages[1].content = body.messages[1].content.replace(/Beschreibung: [\\s\\S]*$/, () => 'Beschreibung: ' + t);\n  return { json: Object.assign({}, j, { body, detailOk: true, externeUrl: (byKey[j.key] || {}).bewerbenUrl || j.externeUrl }) };\n});\n"
+      },
+      "id": "c7036d7e-a922-4e24-b610-b228ff413513",
+      "name": "LinkedIn-Text einsetzen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2608,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Abruf: Stellen aus allen Quellen holen\n**Täglich 07:00** startet den Lauf. **Profil & Kriterien** ist die Schaltzentrale: Suchbegriffe je Persona, Orte, Ausschlusslisten und Profiltext.\n**Bestand lesen** holt die schon bekannten Stellen aus dem Sheet, damit nichts doppelt landet.\n**Suchraster bauen** kombiniert jeden Suchbegriff mit jedem Ort.\n\n**Drei Quellen, parallel**\n- **Arbeitsagentur Suche:** direkte Schnittstelle, kostenlos, nur DACH\n- **Indeed Abfragen → Indeed via Apify:** Apify holt die Treffer, Kostendeckel pro Lauf\n- **LinkedIn Abfrage → LinkedIn via Apify:** wichtigste Quelle, Suchen je Ort und Remote, Kostendeckel pro Lauf\n\n**Vorfilter & Dedupe:** wirft harte Ausschlüsse raus (z. B. fachfremde Titel wie Bau, Technik, Recht) und Dubletten (Firma + Titel, auch gegen das Sheet). Übrig bleiben nur neue, grundsätzlich passende Stellen.",
+        "height": 420,
+        "width": 1192,
+        "color": 4
+      },
+      "id": "b1835d58-824f-4ae5-93fb-565a0f3ad99d",
+      "name": "Notiz 1 Abruf",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · KI-Bewertung: lesen, dann feste Regeln rechnen\n**Grobsieb (Grobsieb Pakete → KI Grobsieb → Grobsieb auswerten):** die KI sieht nur den Titel, in Paketen. Im Zweifel bleibt die Stelle drin. So wird nicht für jede Stelle der Volltext bewertet.\n**Arbeitsagentur Details:** holt den vollständigen Stellentext (Indeed und LinkedIn bringen ihn mit, bei LinkedIn wird er vor dem nächsten Schritt eingesetzt).\n**Bewertung vorbereiten:** baut je Stelle den Auftrag aus Profil, Kriterien und Stellentext.\n**Firmentyp anfragen:** erweitert den Auftrag um die Frage nach dem Firmentyp (Start-up, Scale-up, Mittelstand, Konzern, Öffentlicher Dienst, Beratung). Der Score bleibt davon unberührt.\n**KI Bewertung:** liest die Stelle und liefert nur Fakten im festen Format: Rolle, Seniorität, geforderte Jahre, Fachfeld, Sprache, Firmentyp, Begründung, Lücken. Kein Urteil.\n**Score berechnen (Code):** hier entsteht die Zahl, nach festen Regeln: Punkte je Dimension, Abzüge (z. B. klassischer HRBP −30, Inhouse −10), Deckel (z. B. Director max 69, Beratung max 20), Ausschlüsse (z. B. Pflichtsprache, zu viele Jahre). Gleiche Stelle = gleicher Score.\n**Firmentyp übernehmen:** trägt den Firmentyp in das Ergebnis ein, für die Website.",
+        "height": 420,
+        "width": 1540,
+        "color": 6
+      },
+      "id": "5caf1104-8501-42c6-b772-7ea5214347b0",
+      "name": "Notiz 2 KI-Bewertung",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1728,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Speichern: ins Sheet, dann Protokoll\n**In Sheet schreiben:** neue Stellen als Zeilen in den Tab „Stellen“: Titel, Firma, Ort, Link, Quelle, Persona, Score, Begründung, Lücken, Gehalts-Flag. Von dort liest die Website. Spaltenreihenfolge nicht ändern (Dubletten-Prüfung hängt daran).\n**Laufbericht:** zählt den Lauf zusammen: abgerufen, nach Vorfilter, bereits bekannt, nach Grobsieb, bewertet, davon ab 70, je Quelle (Indeed, LinkedIn) und Fehler.\n**Lauf protokollieren:** schreibt diese Zeile in den Tab „Läufe“. Dort sieht man, ob der Morgenlauf gelaufen ist und wie viele Stellen jede Stufe geschafft haben.",
+        "height": 420,
+        "width": 588,
+        "color": 5
+      },
+      "id": "cee88e4d-eb72-468d-bf5b-bf7b761a819d",
+      "name": "Notiz 3 Speichern",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3568,
+        48
+      ]
+    }
+  ],
+  "connections": {
+    "Täglich 07:00": {
+      "main": [
+        [
+          {
+            "node": "Profil & Kriterien",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Profil & Kriterien": {
+      "main": [
+        [
+          {
+            "node": "Bestand lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bestand lesen": {
+      "main": [
+        [
+          {
+            "node": "Suchraster bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suchraster bauen": {
+      "main": [
+        [
+          {
+            "node": "Arbeitsagentur Suche",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vorfilter & Dedupe": {
+      "main": [
+        [
+          {
+            "node": "Grobsieb Pakete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grobsieb Pakete": {
+      "main": [
+        [
+          {
+            "node": "KI Grobsieb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI Grobsieb": {
+      "main": [
+        [
+          {
+            "node": "Grobsieb auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grobsieb auswerten": {
+      "main": [
+        [
+          {
+            "node": "Arbeitsagentur Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arbeitsagentur Details": {
+      "main": [
+        [
+          {
+            "node": "Bewertung vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI Bewertung": {
+      "main": [
+        [
+          {
+            "node": "Score berechnen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "In Sheet schreiben": {
+      "main": [
+        [
+          {
+            "node": "Laufbericht",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Laufbericht": {
+      "main": [
+        [
+          {
+            "node": "Lauf protokollieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arbeitsagentur Suche": {
+      "main": [
+        [
+          {
+            "node": "Indeed Abfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Indeed Abfragen": {
+      "main": [
+        [
+          {
+            "node": "Indeed via Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmentyp anfragen": {
+      "main": [
+        [
+          {
+            "node": "KI Bewertung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score berechnen": {
+      "main": [
+        [
+          {
+            "node": "Firmentyp übernehmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmentyp übernehmen": {
+      "main": [
+        [
+          {
+            "node": "In Sheet schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Indeed via Apify": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn Abfrage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Abfrage": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn via Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn via Apify": {
+      "main": [
+        [
+          {
+            "node": "Vorfilter & Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bewertung vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn-Text einsetzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn-Text einsetzen": {
+      "main": [
+        [
+          {
+            "node": "Firmentyp anfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Berlin",
+    "executionTimeout": 1800,
+    "saveManualExecutions": true,
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  }
+}
