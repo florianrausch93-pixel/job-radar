@@ -1,0 +1,127 @@
+{
+  "name": "Job-Radar: Feedback von der Website → Sheet",
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Feedback empfangen": {
+      "main": [
+        [
+          {
+            "node": "Prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prüfen": {
+      "main": [
+        [
+          {
+            "node": "Feedback ins Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "32d5b704-bc88-4d7b-88f0-8ee143586ad9",
+      "name": "Feedback empfangen",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "job-radar-feedback",
+        "responseMode": "onReceived",
+        "options": {
+          "allowedOrigins": "https://florianrausch93-pixel.github.io"
+        }
+      },
+      "webhookId": "f504ac8c-1628-4344-ac5f-67ee141a7687"
+    },
+    {
+      "id": "3c9ab70e-94f7-4e78-9c09-c3358d6dbb15",
+      "name": "Prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Prüft Schlüssel und Wert. Nur Flos Browser kennt den Token.\nconst TOKEN = 'DEIN_GEHEIMER_TOKEN';\nconst out = [];\nfor (const item of $input.all()) {\n  let b = item.json.body;\n  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { continue; } }\n  if (!b || b.token !== TOKEN) continue;\n  const ok = ['passt', 'passt nicht', ''];\n  if (!b.key || !ok.includes(b.feedback)) continue;\n  out.push({ json: { Key: String(b.key), Feedback: b.feedback } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "b488ee2d-111c-42a5-b9b0-71620620c0a8",
+      "name": "Feedback ins Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DEINE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0",
+          "cachedResultName": "Stellen"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Key": "={{ $json.Key }}",
+            "Feedback": "={{ $json.Feedback }}"
+          },
+          "matchingColumns": [
+            "Key"
+          ],
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Feedback",
+              "displayName": "Feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account 164"
+        }
+      }
+    }
+  ]
+}
